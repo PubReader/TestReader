@@ -76,6 +76,10 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 .cpsw{height:34px;border-radius:10px;border:1px solid var(--line);margin:14px 0 6px;background:repeating-conic-gradient(#8885 0 25%,#0000 0 50%) 0 0/14px 14px;overflow:hidden}.cpsw i{display:block;height:100%}
 .cs{display:flex;align-items:center;gap:10px;margin:12px 0}.cs>span{width:42px;color:var(--mut)}.cs input[type=range]{flex:1;accent-color:var(--acc)}.cs b{width:34px;text-align:right;font-weight:500}
 .cpa{display:flex;gap:10px;margin-top:10px}.cpa .btn{flex:1;margin:0;text-align:center}.cpa #cpx{background:var(--card);color:var(--fg)}
+#dlg{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#0006;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);padding:22px}
+.dlc{background:var(--pn);color:var(--fg);border:1px solid var(--line);border-radius:20px;width:min(100%,340px);max-height:92%;overflow:auto;padding:24px 20px 16px;text-align:center;box-shadow:0 14px 44px #0006}
+.dlc h3{margin:0 0 10px;font-size:19px}.dlc p{margin:0 0 20px;color:var(--mut);line-height:1.55}.dlc p b{color:var(--fg)}
+.dlb{display:flex;flex-direction:column;gap:8px}.dlb .btn{margin:0;width:100%;text-align:center}.dlb .btn.s{background:var(--card);color:var(--fg)}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -96,6 +100,7 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
  </div></div>
  <div id="pn"></div>
  <div id="cp"></div>
+ <div id="dlg"></div>
  <div class="tcl" id="tl"><button class="ib" id="tx" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="ib" id="tg" aria-label="Pengaturan suara"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3 1a7 7 0 00-2.2-1.3L14 3h-4l-.4 2.5a7 7 0 00-2.2 1.3l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.6l-2 1.5 2 3.4 2.3-1a7 7 0 002.2 1.3L10 21h4l.4-2.5a7 7 0 002.2-1.3l2.3 1 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/></svg></button></div>
  <div class="tcl" id="trr"><button class="ib" id="tpv" aria-label="Sebelumnya"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button><button class="ib" id="tfab" aria-label="Putar"><svg viewBox="0 0 24 24" id="tpi"></svg></button><button class="ib" id="tnx" aria-label="Berikutnya"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button></div>
  <div id="bt"><div class="bar" id="rots"></div></div>
@@ -192,7 +197,7 @@ function setMenu(v){menu=v;R.classList.toggle('menu',v);if(!v)closeP()}
 function closeP(){pan='';$('pn').style.display='none';R.classList.remove('po')}
 $('bk').onclick=()=>history.back();
 const repush=()=>history.pushState(tm?{t:1}:{r:1},'');
-window.onpopstate=()=>{const rv=R.style.display==='block',shOpen=$('sh').style.display==='flex';if(rv&&(cpOpen||pan||shOpen)){if(cpOpen)closeCP();else if(shOpen)shut();else closeP();repush();return}if(tm){exitTTS();return}if(rv){stopT();save();R.style.display='none';sbar(true);draw();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}};
+window.onpopstate=()=>{const rv=R.style.display==='block',shOpen=$('sh').style.display==='flex';if(rv&&(dlgOpen||cpOpen||pan||shOpen)){if(dlgOpen)closeDlg();else if(cpOpen)closeCP();else if(shOpen)shut();else closeP();repush();return}if(tm){exitTTS();return}if(rv){stopT();save();R.style.display='none';unlockRot();sbar(true);draw();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}};
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{pan===b.dataset.p?closeP():openP(b.dataset.p)});
 function openP(k){pan=k;const p=$('pn');p.style.display='block';R.classList.add('po');if(tm&&!menu){p.style.top='auto';p.style.bottom='calc(12px + env(safe-area-inset-bottom,0px))'}else{p.style.bottom='auto';p.style.top=(document.getElementById('tp').offsetHeight+6)+'px'}
  if(k==='toc'){p.innerHTML=B.toc.map((x,j)=>`<div class="li ${x.t===tocT()?'on':''}" data-i="${x.i}">${esc(x.t)}</div>`).join('');p.onclick=e=>{const l=e.target.closest('[data-i]');if(l){stopT();load(+l.dataset.i);S.scrollTop=0;setMenu(false)}};const o=p.querySelector('.on');o&&setTimeout(()=>o.scrollIntoView({block:'center'}),30)}
@@ -242,8 +247,8 @@ function ttsPanel(v){
   p.innerHTML=hd(lname(vlang),'audio')+`<div class="vl">${l.map(x=>`<div class="vr" data-vk="${esc(x.key)}"><span>${esc(vlab(x))}<small>${esc(x.lang)} &middot; ${x.loc?'offline':'online'}</small></span><span class="rb ${x.key===cfg.voice?'on':''}">${x.key===cfg.voice?CHK2:''}</span></div>`).join('')}</div>`}
  else if(v==='opt'){
   const tmv=cfg.tmk==='c'?'c':cfg.tmr;
-  p.innerHTML=hd('Durasi & lainnya','main')+`<div class="lb">Berhenti otomatis setelah (menit)</div>${sg('tm',[['Mati',0],['5',5],['10',10],['30',30],['60',60],['Kustom','c']],tmv)}${cfg.tmk==='c'?`<input class="sh-in" id="tmc" type="number" inputmode="numeric" min="1" max="600" placeholder="Jumlah menit" value="${cfg.tmr||''}" style="margin:10px 0 0">`:''}<div class="lb">Tetap membaca saat layar mati / keluar aplikasi</div>${sg('bg',[['Mati',false],['Nyala',true]],cfg.bg)}<button class="btn" id="rl" style="width:100%;margin-top:16px">Edit ucapan</button>`;
-  const tc=$('tmc');if(tc)tc.oninput=e=>{cfg.tmr=Math.max(0,Math.min(600,+e.target.value||0));applyCfg();if(tOn)armT()}}
+  p.innerHTML=hd('Durasi & lainnya','main')+`<div class="lb">Berhenti otomatis setelah (menit)</div>${sg('tm',[['Mati',0],['5',5],['10',10],['30',30],['60',60],['Kustom','c']],tmv)}${cfg.tmk==='c'?`<div style="display:flex;gap:8px;margin-top:10px"><input class="sh-in" id="tmc" type="number" inputmode="numeric" min="1" max="600" placeholder="Jumlah menit" value="${cfg.tmr||''}" style="margin:0;flex:1"><button class="btn" id="tmo" style="margin:0;padding:12px 24px">OK</button></div><div class="lb" id="tmn">${cfg.tmr>0?'Aktif: berhenti setelah '+cfg.tmr+' menit':''}</div>`:''}<div class="lb">Tetap membaca saat layar mati / keluar aplikasi</div>${sg('bg',[['Mati',false],['Nyala',true]],cfg.bg)}<div class="lb">Edit ucapan</div><div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin-bottom:8px">Ganti cara baca kata tertentu, misalnya &quot;dr.&quot; dibaca &quot;dokter&quot;, atau ejaan nama tokoh agar dibaca benar.</div><button class="btn" id="rl" style="width:100%;margin:0">Buka daftar aturan</button>`;
+  const tc=$('tmc');if(tc){const ok=()=>{const v=Math.round(+tc.value);if(!(v>=1&&v<=600))return toast('Isi antara 1 sampai 600 menit');cfg.tmr=v;applyCfg();if(tOn)armT();tc.blur();$('tmn').textContent='Tersimpan: berhenti setelah '+v+' menit'};$('tmo').onclick=ok;tc.onkeydown=e=>{if(e.key==='Enter')ok()}}}
  p.onclick=e=>{
   const g=e.target.closest('[data-g]');if(g){if(g.dataset.l)vlang=g.dataset.l;return ttsPanel(g.dataset.g)}
   const s=e.target.closest('[data-s]');if(s){const a=s.dataset.s,x=s.dataset.v;
@@ -282,12 +287,14 @@ $('ttsb').onclick=()=>tm?history.back():enterTTS();$('tx').onclick=()=>history.b
 $('tfab').onclick=()=>tOn?stopT():startT();
 $('tpv').onclick=()=>{if(tI<0)return speak(0);tS>0?speak(tI,tS-1):speak(Math.max(0,tI-1))};
 $('tnx').onclick=()=>{if(tI<0)return speak(0);cur&&tS+1<cur.ss.length?speak(tI,tS+1):speak(tI+1)};
-function startT(){const bl=blocks(),top=S.getBoundingClientRect().top;
- if(tI>=0&&tI<bl.length){const r=bl[tI].getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)return speak(tI,tS)}
- speak(Math.max(0,bl.findIndex(b=>b.getBoundingClientRect().top>=top)))}
+function chapOf(bl,i){for(let k=Math.min(i,bl.length-1);k>=0;k--){const e=bl[k],t=e.textContent.replace(/\s+/g,' ').trim();if(/^H[1-6]$/.test(e.tagName)||(/^(bab|chapter|chap|part)\b/i.test(t)&&t.length<80))return(t.length>40?t.slice(0,40)+'…':t)+' · paragraf '+(i+1)}return'Paragraf '+(i+1)}
+function startT(){const bl=blocks(),top=S.getBoundingClientRect().top,vi=Math.max(0,bl.findIndex(b=>b.getBoundingClientRect().top>=top));
+ if(tI>=0&&tI<bl.length){const r=bl[tI].getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)return speak(tI,tS);
+  if(Math.abs(r.top-top)>innerHeight*3){const last=tI,ls_=tS;return dlg('Bacaanmu melompat jauh',`Terakhir kamu mendengarkan di <b>${esc(chapOf(bl,last))}</b>, tapi layar sekarang ada di <b>${esc(chapOf(bl,vi))}</b>.<br>Mau lanjut dari sini, atau kembali ke bacaan terakhir?`,[['Lanjut dari sini',()=>speak(vi),1],['Kembali ke bacaan terakhir',()=>speak(last,ls_)]])}}
+ speak(vi)}
 function stopT(){tok++;tOn=false;bg=null;tEnd=0;clearTimeout(tmrH);halt();clearHl();tIcon()}
 function armT(){clearTimeout(tmrH);tEnd=0;if(cfg.tmr>0){tEnd=Date.now()+cfg.tmr*60000;tmrH=setTimeout(timeUp,cfg.tmr*60000)}}
-function timeUp(){if(!tOn)return;stopT();toast('Timer habis, pembacaan dihentikan')}
+function timeUp(){if(!tOn)return;const n=cfg.tmr;stopT();dlg('Timer selesai',`Pembacaan suara dihentikan setelah <b>${n} menit</b>.`,[['OK',null,1]])}
 function speak(i,si=0){
  const bl=blocks();tok++;halt();clearHl();
  if(i>=bl.length){if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
@@ -303,7 +310,7 @@ function bgStart(){const T=NT();if(!T||!cur||tI<0)return;const bl=blocks(),my=++
  const o=bg={my,items,pos:0,done:false};
  items.forEach((it,n)=>chunk(it.t).forEach((p,j,a)=>{const pr=T.speak(tparm(p,1));if(j===a.length-1)pr.then(()=>{if(bg===o){o.pos=n+1;if(n===items.length-1)o.done=true}}).catch(()=>{})}))}
 function bgBack(){if(!bg)return;setTimeout(()=>{const o=bg;if(!o)return;bg=null;halt();tok++;
- if(tEnd&&Date.now()>=tEnd){stopT();return}
+ if(tEnd&&Date.now()>=tEnd){timeUp();return}
  if(!o.items.length||o.done){speak((o.items.length?o.items[o.items.length-1].b:tI)+1);return}
  const it=o.items[Math.min(o.pos,o.items.length-1)];speak(it.b,it.k)},350)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tOn||bg)return;cfg.bg&&NT()?bgStart():stopT()}else bgBack()});
