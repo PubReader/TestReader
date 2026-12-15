@@ -74,18 +74,22 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 </div>
 <script src="jszip.min.js"></script>
 <script>
+if(!window.speechSynthesis){window.speechSynthesis={cancel(){},speak(){},getVoices(){return[]}}}
+if(!window.SpeechSynthesisUtterance){window.SpeechSynthesisUtterance=function(t){this.text=t}}
+window.addEventListener('error',e=>toast('Error: '+e.message));window.addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||e.reason)));
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('epubdb',1);r.onupgradeneeded=()=>{r.result.createObjectStore('m',{keyPath:'id'});r.onupgradeneeded=null;r.result.createObjectStore('f')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(st,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(st,mode),rq=fn(t.objectStore(st));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=()=>no(t.error)})};
 let books=[],cats=ls.get('cats',['Horor','SoL','Drama']),cat='Semua',cfg=Object.assign({rt:'putih',ff:'Georgia,serif',fs:19,lh:1.7,full:false,voice:'',rate:1},ls.get('cfg',{}));
+const zfile=(z,p)=>{let f=z.file(p);if(f)return f;try{f=z.file(encodeURI(p));if(f)return f}catch(e){}const m=z.file(new RegExp('^'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$','i'));return m&&m[0]||null};
 const rs=(b,r)=>decodeURIComponent(new URL(r,'http://x/'+b).pathname.slice(1));
 const pgOf=id=>{const p=ls.get('p:'+id,null);return p&&p.n?Math.min(100,Math.round(100*(p.c+p.s)/p.n)):0};
 const colors=['#34343c','#a88aa8','#1f6b5c','#2f6b4a','#b57a14','#6b3a6b','#8c3a2a','#3a5a8c'];
 const hue=s=>colors[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%colors.length];
 // ---------- epub
 async function parse(zip){
- const rd=async p=>zip.file(p)?zip.file(p).async('string'):'',px=s=>new DOMParser().parseFromString(s,'application/xml');
+ const rd=async p=>zfile(zip,p)?zfile(zip,p).async('string'):'',px=s=>new DOMParser().parseFromString(s,'application/xml');
  const opfp=px(await rd('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
  const opf=px(await rd(opfp)),dir=opfp.includes('/')?opfp.slice(0,opfp.lastIndexOf('/')+1):'';
  const man={};opf.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]={h:rs(dir,i.getAttribute('href')),p:i.getAttribute('properties')||''});
@@ -102,7 +106,7 @@ async function parse(zip){
  toc=toc.filter(x=>x.i>=0&&x.t);if(!toc.length)toc=spine.map((_,i)=>({t:'Bagian '+(i+1),i}));
  return{zip,spine,toc,title:g('dc:title'),author:g('dc:creator'),cover:ci&&ci.h}
 }
-async function mkCover(zip,h){if(!h||!zip.file(h))return'';try{const bl=await zip.file(h).async('blob'),u=URL.createObjectURL(bl),im=new Image();await new Promise((o,n)=>{im.onload=o;im.onerror=n;im.src=u});const w=220,hh=Math.round(w*im.height/im.width),cv=document.createElement('canvas');cv.width=w;cv.height=hh;cv.getContext('2d').drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);return cv.toDataURL('image/jpeg',.8)}catch(e){return''}}
+async function mkCover(zip,h){if(!h||!zfile(zip,h))return'';try{const bl=await zfile(zip,h).async('blob'),u=URL.createObjectURL(bl),im=new Image();await new Promise((o,n)=>{im.onload=o;im.onerror=n;im.src=u});const w=220,hh=Math.round(w*im.height/im.width),cv=document.createElement('canvas');cv.width=w;cv.height=hh;cv.getContext('2d').drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);return cv.toDataURL('image/jpeg',.8)}catch(e){return''}}
 async function importFiles(fl){
  for(const f of fl){try{const id=f.name+'|'+f.size;if(books.find(b=>b.id===id))continue;
   const z=await JSZip.loadAsync(await f.arrayBuffer()),p=await parse(z),m={id,title:p.title||f.name.replace(/\.epub$/i,''),author:p.author,cat:cat!=='Semua'?cat:'',cover:await mkCover(z,p.cover)};
@@ -135,14 +139,17 @@ async function openBook(id){
  const f=await db('f','readonly',s=>s.get(id));if(!f)return;
  B=await parse(await JSZip.loadAsync(f));bid=id;tc={};B.meta=books.find(b=>b.id===id);
  R.style.display='block';history.pushState({r:1},'');applyCfg();setMenu(false);$('tt').textContent=$('hdt').textContent=B.meta.title;
- const p=ls.get('p:'+id,{c:0,s:0});await load(Math.min(p.c,B.spine.length-1),p.s);
+ const p=ls.get('p:'+id,{c:0,s:0});let c0=Math.min(p.c,B.spine.length-1);if(c0===0&&!p.s&&B.toc[0])c0=B.toc[0].i;await load(c0,p.s);
 }
-async function load(i,s=0,q){
+async function load(...a){try{await loadX(...a)}catch(e){toast('Gagal buka bab: '+(e&&e.message||e))}}
+async function loadX(i,s=0,q){
  ci=i;const p=B.spine[i];urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
- const d=new DOMParser().parseFromString(await B.zip.file(p).async('string'),'text/html');
+ const raw=await zfile(B.zip,p).async('string'),d=new DOMParser().parseFromString(raw,'text/html');
  d.querySelectorAll('script,style,link,iframe').forEach(e=>e.remove());
- for(const im of d.querySelectorAll('img,image')){const at=['src','xlink:href','href'].find(a=>im.getAttribute(a));if(!at)continue;const f=B.zip.file(rs(p,im.getAttribute(at).split('#')[0]));if(f){const u=URL.createObjectURL(await f.async('blob'));urls.push(u);im.setAttribute(at,u)}}
- C.innerHTML=d.body.innerHTML;
+ for(const im of d.querySelectorAll('img,image')){const at=['src','xlink:href','href'].find(a=>im.getAttribute(a));if(!at)continue;const f=zfile(B.zip,rs(p,im.getAttribute(at).split('#')[0]));if(f){const u=URL.createObjectURL(await f.async('blob'));urls.push(u);im.setAttribute(at,u)}}
+ let hb=d.body.innerHTML;
+ if(!d.body.textContent.trim()&&!d.querySelector('img,image')){try{const b=new DOMParser().parseFromString(raw,'application/xhtml+xml').getElementsByTagName('body')[0];if(b&&b.textContent.trim())hb=b.innerHTML}catch(e){}}
+ C.innerHTML=hb&&hb.trim()?hb:'<p style="text-align:center;opacity:.6">(Halaman ini kosong)</p>';
  const nv=document.createElement('div');nv.className='cn';nv.innerHTML=`<button data-n="-1" ${i?'':'hidden'}>Sebelumnya</button><button data-n="1" ${i<B.spine.length-1?'':'hidden'}>Berikutnya</button>`;C.append(nv);
  const go=()=>{S.scrollTop=s*Math.max(0,S.scrollHeight-S.clientHeight)};go();setTimeout(go,300);
  if(q){const k=blocks().find(b=>b.textContent.toLowerCase().includes(q));if(k){k.classList.add('hl');setTimeout(()=>k.scrollIntoView({block:'center'}),50)}}
@@ -170,7 +177,7 @@ function openP(k){pan=k;const p=$('pn');p.style.display='block';p.style.top=(doc
    if(a==='full'){cfg.full?R.requestFullscreen&&R.requestFullscreen().catch(()=>{}):document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}applyCfg();openP('set')}}
 }
 const tocOf=i=>{let t='';B.toc.forEach(x=>{if(x.i<=i)t=x.t});return t};
-async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await B.zip.file(B.spine[i]).async('string'),'text/html');tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
+async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await zfile(B.zip,B.spine[i]).async('string'),'text/html');tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
 async function find(q){const o=[];for(let i=0;i<B.spine.length&&o.length<60;i++){const t=await txt(i),l=t.toLowerCase();let k=l.indexOf(q),n=0;while(k>=0&&n<3&&o.length<60){o.push({i,s:t.slice(Math.max(0,k-30),k+70)});k=l.indexOf(q,k+q.length);n++}}return o}
 // rotasi
 const rots=[['Potret','portrait-primary',0],['Lanskap','landscape-primary',90],['Potret terbalik','portrait-secondary',180],['Lanskap terbalik','landscape-secondary',270]];
