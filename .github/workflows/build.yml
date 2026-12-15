@@ -19,13 +19,14 @@ jobs:
       - name: Siapkan proyek
         run: |
           npm init -y
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 jszip
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor-community/text-to-speech@6 jszip --legacy-peer-deps
           mkdir www
           cp index.html www/index.html
           cp node_modules/jszip/dist/jszip.min.js www/
           npx cap init "Pustaka EPUB" com.pustaka.epub --web-dir www
           npx cap add android
           npx cap sync android
+          sed -i 's|<application|<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries><application|' android/app/src/main/AndroidManifest.xml
       - name: Build APK
         run: |
           cd android
