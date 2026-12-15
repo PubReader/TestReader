@@ -53,6 +53,10 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 .tc{display:flex;justify-content:space-around;align-items:center;margin:4px 0 10px}.tc .ib{background:var(--card)}.tc .big{width:56px;height:56px;background:var(--acc);color:#fff}
 
 .vl{background:var(--card);border-radius:12px;max-height:210px;overflow:auto}.vr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}.vr:last-child{border-bottom:0}.vr small{display:block;color:var(--mut);font-size:12px;font-weight:400;margin-top:2px}.vr.on{color:var(--acc);font-weight:600}.vh{padding:12px 14px 4px;font-size:12px;color:var(--mut)}
+#ttb{position:absolute;left:0;right:0;bottom:0;display:none;align-items:center;background:var(--bg);color:var(--fg);box-shadow:0 -1px 8px #0002;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:6}
+#tfab{position:absolute;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:60px;height:60px;background:var(--acc);color:#fff;box-shadow:0 3px 12px #0004;z-index:6;display:none}
+#tfab svg{width:28px;height:28px;fill:currentColor;stroke:none}.tpg{flex:1;text-align:center;color:var(--mut);font-size:13px}
+.tm #ttb{display:flex}.tm #tfab{display:grid}.tm #tp,.tm #bt{display:none!important}.tm #hd,.tm #ft{display:none}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -67,11 +71,13 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
  <div id="tp"><div class="bar">
   <button class="ib" id="bk" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ti" id="tt"></div>
   <button class="ib" data-p="search" aria-label="Cari"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
-  <button class="ib" data-p="tts" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg></button>
+  <button class="ib" id="ttsb" aria-label="Baca dengan suara"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg></button>
   <button class="ib" data-p="toc" aria-label="Bab"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
   <button class="ib" data-p="set" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3 1a7 7 0 00-2.2-1.3L14 3h-4l-.4 2.5a7 7 0 00-2.2 1.3l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.6l-2 1.5 2 3.4 2.3-1a7 7 0 002.2 1.3L10 21h4l.4-2.5a7 7 0 002.2-1.3l2.3 1 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/></svg></button>
  </div></div>
  <div id="pn"></div>
+ <button class="ib" id="tfab" aria-label="Putar"><svg viewBox="0 0 24 24" id="tpi"></svg></button>
+ <div id="ttb"><button class="ib" id="tx" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="ib" id="tg" aria-label="Pengaturan suara"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3 1a7 7 0 00-2.2-1.3L14 3h-4l-.4 2.5a7 7 0 00-2.2 1.3l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.6l-2 1.5 2 3.4 2.3-1a7 7 0 002.2 1.3L10 21h4l.4-2.5a7 7 0 002.2-1.3l2.3 1 2-3.4-2-1.5c.1-.4.1-.9.1-1.3z"/></svg></button><div class="tpg" id="tpg"></div><button class="ib" id="tpv" aria-label="Sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ib" id="tnx" aria-label="Berikutnya"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
  <div id="bt"><div class="bar" id="rots"></div></div>
 </div>
 <script src="jszip.min.js"></script>
@@ -161,17 +167,17 @@ const tocT=()=>{let t='';B.toc.forEach(x=>{if(x.i<=ci)t=x.t});return t};
 function info(){$('ftt').textContent=tocT();$('ftp').textContent=pgOf(bid)+'%'}
 let sv;function save(){const m=Math.max(1,S.scrollHeight-S.clientHeight);ls.set('p:'+bid,{c:ci,s:Math.min(1,S.scrollTop/m),n:B.spine.length});info()}
 S.onscroll=()=>{clearTimeout(sv);sv=setTimeout(save,400)};
-C.onclick=e=>{const b=e.target.closest('[data-n]');if(b){stopT();load(ci+ +b.dataset.n);S.scrollTop=0;return}if(getSelection().toString())return;if(pan)return closeP();setMenu(!menu)};
+C.onclick=e=>{const b=e.target.closest('[data-n]');if(b){stopT();load(ci+ +b.dataset.n);S.scrollTop=0;return}if(getSelection().toString())return;if(tm){if(pan)return closeP();const k=blocks().findIndex(x=>x.contains(e.target));if(k>=0)speak(k);return}if(pan)return closeP();setMenu(!menu)};
 function setMenu(v){menu=v;R.classList.toggle('menu',v);if(!v)closeP()}
 function closeP(){pan='';$('pn').style.display='none'}
 $('bk').onclick=()=>history.back();
-window.onpopstate=()=>{if(R.style.display==='block'){stopT();save();R.style.display='none';sbar(true);draw();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}};
+window.onpopstate=()=>{if(tm){exitTTS();return}if(R.style.display==='block'){stopT();save();R.style.display='none';sbar(true);draw();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}};
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{pan===b.dataset.p?closeP():openP(b.dataset.p)});
-function openP(k){pan=k;const p=$('pn');p.style.display='block';p.style.top=(document.getElementById('tp').offsetHeight+6)+'px';
+function openP(k){pan=k;const p=$('pn');p.style.display='block';if(tm){p.style.top='auto';p.style.bottom=($('ttb').offsetHeight+8)+'px'}else{p.style.bottom='auto';p.style.top=(document.getElementById('tp').offsetHeight+6)+'px'}
  if(k==='toc'){p.innerHTML=B.toc.map((x,j)=>`<div class="li ${x.t===tocT()?'on':''}" data-i="${x.i}">${esc(x.t)}</div>`).join('');p.onclick=e=>{const l=e.target.closest('[data-i]');if(l){stopT();load(+l.dataset.i);S.scrollTop=0;setMenu(false)}};const o=p.querySelector('.on');o&&setTimeout(()=>o.scrollIntoView({block:'center'}),30)}
  if(k==='search'){p.innerHTML='<input class="sh-in" id="sq" placeholder="Cari di buku ini" style="margin:0"><div id="sr"></div>';p.onclick=null;const sq=$('sq');sq.focus();sq.onkeydown=async e=>{if(e.key!=='Enter')return;const q=sq.value.trim().toLowerCase();if(!q)return;$('sr').innerHTML='<div class="li">Mencari...</div>';const r=await find(q);$('sr').innerHTML=r.length?r.map((x,j)=>`<div class="li" data-r="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'<div class="li">Tidak ditemukan.</div>';$('sr').onclick=e=>{const l=e.target.closest('[data-r]');if(l){stopT();load(r[+l.dataset.r].i,0,q);setMenu(false)}}}}
- if(k==='tts'){p.innerHTML=`<div class="tc"><button class="ib" id="tp1" aria-label="Paragraf sebelumnya"><svg viewBox="0 0 24 24"><path d="M19 5l-9 7 9 7zM6 5v14"/></svg></button><button class="ib big" id="tpl" aria-label="Putar"><svg viewBox="0 0 24 24" id="tpi"></svg></button><button class="ib" id="tn1" aria-label="Paragraf berikutnya"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14"/></svg></button></div><div class="lb">Suara</div><div class="vl" id="vl"></div><div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}"><button class="btn" id="rl" style="width:100%;margin-top:14px">Edit ucapan</button>`;p.onclick=null;
-  tIcon();fillV();nv.length||loadVoices().then(fillV);$('rl').onclick=rulesSheet;$('tpl').onclick=()=>tOn?stopT():startT();$('tp1').onclick=()=>speak(Math.max(0,tI-1));$('tn1').onclick=()=>speak(tI+1);
+ if(k==='tts'){p.innerHTML=`<div class="lb">Suara</div><div class="vl" id="vl"></div><div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}"><button class="btn" id="rl" style="width:100%;margin-top:14px">Edit ucapan</button>`;p.onclick=null;
+  tIcon();fillV();nv.length||loadVoices().then(fillV);$('rl').onclick=rulesSheet;
   $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg()};$('rr').onchange=()=>tOn&&speak(tI)}
  if(k==='set'){const sg=(a,o,cur)=>`<div class="seg">${o.map(x=>`<button data-s="${a}" data-v="${esc(x[1])}" class="${String(cur)===String(x[1])?'on':''}">${x[0]}</button>`).join('')}</div>`;
   p.innerHTML=`<div class="lb">Tema</div>${sg('rt',[['Putih','putih'],['Sepia','sepia'],['Gelap','dark']],cfg.rt)}<div class="lb">Font</div>${sg('ff',[['Serif','Georgia,serif'],['Sans','system-ui,sans-serif']],cfg.ff)}<div class="lb">Ukuran teks <b>${cfg.fs}</b></div>${sg('fs',[['A-',cfg.fs-1],['A+',cfg.fs+1]],'')}<div class="lb">Spasi baris <b>${cfg.lh}</b></div>${sg('lh',[['-',+(cfg.lh-.1).toFixed(1)],['+',+(cfg.lh+.1).toFixed(1)]],'')}<div class="lb">Mode baca layar penuh</div>${sg('full',[['Mati',false],['Nyala',true]],cfg.full)}`;
@@ -192,27 +198,35 @@ const blocks=()=>{const sel='p,h1,h2,h3,h4,h5,h6,li,blockquote,div';return[...C.
 const NT=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech;
 let nv=[];
 const CHK='<svg viewBox="0 0 24 24" style="color:var(--acc);flex:none"><path d="M5 12l5 5 9-10"/></svg>';
-async function loadVoices(){try{const T=NT();const r=T?((await T.getSupportedVoices()).voices||[]):speechSynthesis.getVoices();nv=r.map((v,i)=>({i,name:v.name||v.voiceURI,lang:v.lang||'',loc:v.localService!==false}))}catch(e){nv=[]}
- if(nv.length&&!nv.find(v=>v.name===cfg.voice)){const d=nv.find(v=>/^id/i.test(v.lang))||nv[0];cfg.voice=d.name;applyCfg()}}
+async function loadVoices(){try{const T=NT();const r=T?((await T.getSupportedVoices()).voices||[]):speechSynthesis.getVoices();const seen={};nv=r.map((v,i)=>{let k=v.voiceURI||v.name||('v'+i);if(seen[k])k+='#'+i;seen[k]=1;return{i,key:k,name:v.name||k,lang:v.lang||'',loc:v.localService!==false&&!/network/.test(k)}})}catch(e){nv=[]}
+ if(nv.length&&!nv.find(v=>v.key===cfg.voice)){const d=nv.find(v=>/^id/i.test(v.lang)&&v.loc)||nv.find(v=>/^id/i.test(v.lang))||nv[0];cfg.voice=d.key;applyCfg()}}
+const vlab=v=>{const m=/-x-([a-z0-9]+)-(?:local|network)/i.exec(v.key);return m?'Suara '+m[1].toUpperCase():v.name};
 function fillV(){const el=$('vl');if(!el)return;
  if(!nv.length){el.innerHTML='<div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div>';return}
- const row=(v,lab)=>`<div class="vr ${v.name===cfg.voice?'on':''}" data-v="${esc(v.name)}"><span>${esc(lab)}<small>${esc(v.lang)} &middot; ${v.loc?'offline':'online'}</small></span>${v.name===cfg.voice?CHK:''}</div>`;
- const id=nv.filter(v=>/^id/i.test(v.lang)),ot=nv.filter(v=>!/^id/i.test(v.lang));
- el.innerHTML=(id.length?id.map((v,k)=>row(v,'Indonesia '+(k+1))).join(''):'<div class="vr" style="color:var(--mut)">Tidak ada suara Indonesia.</div>')+(ot.length?'<div class="vh">Bahasa lain</div>'+ot.map(v=>row(v,v.name)).join(''):'');
+ const row=v=>`<div class="vr ${v.key===cfg.voice?'on':''}" data-v="${esc(v.key)}"><span>${esc(vlab(v))}<small>${esc(v.lang)} &middot; ${v.loc?'offline':'online'}</small></span>${v.key===cfg.voice?CHK:''}</div>`;
+ const srt=(a,b)=>vlab(a).localeCompare(vlab(b))||(b.loc-a.loc);
+ const id=nv.filter(v=>/^id/i.test(v.lang)).sort(srt),ot=nv.filter(v=>!/^id/i.test(v.lang)).sort(srt);
+ el.innerHTML=(id.length?id.map(row).join(''):'<div class="vr" style="color:var(--mut)">Tidak ada suara Indonesia.</div>')+(ot.length?'<div class="vh">Bahasa lain</div>'+ot.map(row).join(''):'');
  el.onclick=e=>{const r=e.target.closest('[data-v]');if(!r)return;cfg.voice=r.dataset.v;applyCfg();fillV();tOn?speak(tI):say('Halo, ini suara untuk membaca buku.')}}
 if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=()=>{if(!NT())loadVoices().then(fillV)};
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
 function halt(){try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
-async function utter(parts,my,done){const T=NT(),v=nv.find(x=>x.name===cfg.voice);
+async function utter(parts,my,done){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
  for(const p of parts){if(my!==tok)return;try{if(T)await T.speak({text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:0});else await webSay(p,v&&speechSynthesis.getVoices()[v.i])}catch(e){if(my===tok)toast('TTS gagal: '+(e&&e.message||e));return}}
  if(my===tok&&tOn)done()}
-function tIcon(){const i=$('tpi');if(i)i.innerHTML=tOn?'<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>':'<path d="M7 4l13 8-13 8z"/>'}
+function tIcon(){const i=$('tpi');if(i)i.innerHTML=tOn?'<rect x="6" y="6" width="12" height="12" rx="2"/>':'<path d="M7 4l13 8-13 8z"/>'}
+let tm=false;
+function tInfo(){const n=blocks().length;$('tpg').textContent=n?(Math.max(0,tI+1)+' dari '+n):''}
+function enterTTS(){tm=true;R.classList.add('tm');setMenu(false);history.pushState({t:1},'');tIcon();tInfo()}
+function exitTTS(){tm=false;R.classList.remove('tm');closeP();stopT()}
+$('ttsb').onclick=enterTTS;$('tx').onclick=()=>history.back();$('tg').onclick=()=>{pan==='tts'?closeP():openP('tts')};
+$('tfab').onclick=()=>tOn?stopT():startT();$('tpv').onclick=()=>speak(Math.max(0,tI-1));$('tnx').onclick=()=>speak(tI+1);
 function startT(){const bl=blocks(),top=S.getBoundingClientRect().top;let i=tI>=0&&tI<bl.length&&tI!==-1?tI:bl.findIndex(b=>b.getBoundingClientRect().top>=top);speak(Math.max(0,i))}
 function stopT(){tok++;tOn=false;halt();C.querySelectorAll('.tts').forEach(e=>e.classList.remove('tts'));tIcon()}
 function speak(i){
  const bl=blocks();tok++;halt();C.querySelectorAll('.tts').forEach(e=>e.classList.remove('tts'));
  if(i>=bl.length){if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
- tOn=true;tI=i;tIcon();const el=bl[i],my=tok;el.classList.add('tts');el.scrollIntoView({block:'center',behavior:'smooth'});
+ tOn=true;tI=i;tIcon();tInfo();const el=bl[i],my=tok;el.classList.add('tts');el.scrollIntoView({block:'center',behavior:'smooth'});
  const t=applyRules(el.textContent.replace(/\s+/g,' ').trim()),parts=[];let cur='';(t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]).forEach(s=>{if((cur+s).length>240&&cur){parts.push(cur);cur=s}else cur+=s});if(cur)parts.push(cur);
  utter(parts,my,()=>speak(i+1));
 }
