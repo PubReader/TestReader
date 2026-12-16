@@ -121,6 +121,8 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
  <div class="tcl" id="trr"><button class="ib" id="tpv" aria-label="Sebelumnya"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button><button class="ib" id="tfab" aria-label="Putar"><svg viewBox="0 0 24 24" id="tpi"></svg></button><button class="ib" id="tnx" aria-label="Berikutnya"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button></div>
  <div id="bt"><div class="bar" id="rots"></div></div>
 </div>
+<script>window.onerror=function(m,f,l){var d=document.createElement('pre');d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#900;color:#fff;padding:10px;white-space:pre-wrap;font-size:12px';d.textContent='Error baris '+l+': '+m;document.body.appendChild(d)};
+setTimeout(function(){if(!document.querySelector('#tabs .tb'))window.onerror('Aplikasi gagal mulai. JSZip: '+typeof JSZip+', penyimpanan: '+typeof indexedDB,'',0)},3000)</script>
 <script src="jszip.min.js"></script>
 <script>
 if(!window.speechSynthesis){window.speechSynthesis={cancel(){},speak(){},getVoices(){return[]}}}
@@ -388,5 +390,82 @@ let tx0=0,ty0=0;
 S.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
 S.addEventListener('touchend',e=>{const m=mode();if(m!=='hpage'&&m!=='vpage')return;if(pan||menu||cpOpen||dlgOpen||getSelection().toString())return;
  const t=e.changedTouches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;
- if(m==='hpage'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)pageStep(d
-... (11 KB left)
+ if(m==='hpage'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)pageStep(dx<0?1:-1);
+ else if(m==='vpage'&&Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.5)pageStep(dy<0?1:-1)},{passive:true});
+window.addEventListener('resize',()=>{if(R.style.display==='block'&&mode()==='hpage'){const f=frac();C.style.setProperty('--pw',S.clientWidth+'px');setTimeout(()=>goFrac(f),80)}});
+let medT=0;
+function media(){clearTimeout(medT);medT=setTimeout(()=>{if(!window.PubNative||!B)return;const show=tm&&R.style.display==='block';try{PubNative.media(B.meta&&B.meta.title||'',tocT()||'',!!tOn,show)}catch(e){}},120)}
+const tnotif=()=>{tI>=0?speak(tI,tS):startT();if(document.hidden&&cfg.bg)setTimeout(()=>{if(tOn&&!bg)bgStart()},500)};
+window.__mc=a=>{if(a==='play'){if(!tOn)tnotif()}else if(a==='pause'){if(tOn)stopT()}else if(a==='toggle'){tOn?stopT():tnotif()}else if(a==='next')$('tnx').onclick();else if(a==='prev')$('tpv').onclick()};
+// ---------- warna kustom
+const h2=n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0');
+function parseHex(s){s=String(s).trim().replace('#','');if(/^[0-9a-f]{3}$/i.test(s))s=s.replace(/./g,'$&$&');if(/^[0-9a-f]{6}$/i.test(s))s+='ff';if(!/^[0-9a-f]{8}$/i.test(s))return null;return{r:parseInt(s.slice(0,2),16),g:parseInt(s.slice(2,4),16),b:parseInt(s.slice(4,6),16),a:parseInt(s.slice(6,8),16)}}
+const toHex8=c=>h2(c.r)+h2(c.g)+h2(c.b)+h2(c.a),toHex=c=>'#'+h2(c.r)+h2(c.g)+h2(c.b)+(Math.round(c.a)<255?h2(c.a):'');
+const lum=h=>{const c=parseHex(h)||{r:0,g:0,b:0};return(.299*c.r+.587*c.g+.114*c.b)/255};
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const m=Math.max(r,g,b),n=Math.min(r,g,b),d=m-n;let h=0;if(d){h=m===r?((g-b)/d)%6:m===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return{h,s:m?d/m*100:0,v:m*100}}
+function hsv2rgb(h,s,v){s/=100;v/=100;const f=n=>{const k=(n+h/60)%6;return(v-v*s*Math.max(0,Math.min(k,4-k,1)))*255};return{r:f(5),g:f(3),b:f(1)}}
+function openCP(k){const c=parseHex(cfg[k])||{r:0,g:0,b:0,a:255};cp=Object.assign({k,tab:'hsv'},c,rgb2hsv(c.r,c.g,c.b));cpOpen=true;closeP();renderCP();$('cp').style.display='flex'}
+function closeCP(){cpOpen=false;$('cp').style.display='none'}
+function renderCP(){const t=cp.tab,L={hsv:'HSV',rgb:'RGB',hex:'HEX'};
+ const sl=(id,l,mx,v)=>`<div class="cs"><span>${l}</span><input type="range" id="ch_${id}" min="0" max="${mx}" value="${Math.round(v)}"><b id="ch_${id}v">${Math.round(v)}</b></div>`;
+ const b=t==='hsv'?sl('h','H',360,cp.h)+sl('s','S',100,cp.s)+sl('v','V',100,cp.v):t==='rgb'?sl('r','R',255,cp.r)+sl('g','G',255,cp.g)+sl('b','B',255,cp.b)+sl('a','A',255,cp.a):`<div class="cs"><span>HEX</span><input class="sh-in" id="ch_x" value="${toHex8(cp).toUpperCase()}" maxlength="8" autocapitalize="characters" autocomplete="off" style="margin:0"></div><div class="lb" style="margin:0 0 4px">RRGGBB atau RRGGBBAA</div>`;
+ $('cp').innerHTML=`<div class="cpc"><div class="cpt">${Object.keys(L).map(x=>`<button data-t="${x}" class="${x===t?'on':''}">${L[x]}</button>`).join('')}</div><div class="cpsw"><i id="cpsw"></i></div>${b}<div class="cpa"><button class="btn" id="cpx">Batal</button><button class="btn" id="cpo">OK</button></div></div>`;
+ const upd=()=>{$('cpsw').style.background=`rgba(${Math.round(cp.r)},${Math.round(cp.g)},${Math.round(cp.b)},${(cp.a/255).toFixed(3)})`};upd();
+ $('cp').querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{cp.tab=x.dataset.t;renderCP()});
+ if(t==='hsv')['h','s','v'].forEach(n=>$('ch_'+n).oninput=e=>{cp[n]=+e.target.value;Object.assign(cp,hsv2rgb(cp.h,cp.s,cp.v));$('ch_'+n+'v').textContent=e.target.value;upd()});
+ if(t==='rgb')['r','g','b','a'].forEach(n=>$('ch_'+n).oninput=e=>{cp[n]=+e.target.value;if(n!=='a')Object.assign(cp,rgb2hsv(cp.r,cp.g,cp.b));$('ch_'+n+'v').textContent=e.target.value;upd()});
+ if(t==='hex')$('ch_x').oninput=e=>{const c=parseHex(e.target.value);if(c){Object.assign(cp,c,rgb2hsv(c.r,c.g,c.b));upd()}};
+ $('cpx').onclick=()=>{closeCP();openP('set')};
+ $('cpo').onclick=()=>{cfg[cp.k]=toHex(cp);closeCP();applyCfg();openP('set')}}
+$('cp').onclick=e=>{if(e.target.id==='cp'){closeCP();openP('set')}};
+
+// ---------- edit ucapan
+let rules=ls.get('rules',[]);
+const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function runRule(x,t){if(!x.p)return t;try{const re=new RegExp(x.k==='re'?x.p:rxe(x.p),x.k==='i'?'gi':'g');return t.replace(re,x.k==='re'?x.r:()=>x.r)}catch(e){return t}}
+const applyRules=t=>rules.reduce((a,x)=>runRule(x,a),t);
+function say(t){if(!t.trim())return;stopT();const my=++tok;tOn=true;tIcon();utter(chunk(t),my).then(()=>{if(my===tok){tOn=false;tIcon()}})}
+const spk='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg>';
+function rulesSheet(){
+ sheet('<div style="font-weight:600;margin-bottom:10px">Edit ucapan</div>'+(rules.length?rules.map((x,i)=>`<div class="row" data-e="${i}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t||x.p)} &rarr; ${esc(x.r)}</span><span style="color:var(--mut);padding-left:10px">Ubah</span></div>`).join(''):'<div class="li" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>')+'<button class="btn" id="ra" style="width:100%;margin-top:12px">Tambah aturan</button>');
+ $('ra').onclick=()=>ruleForm(-1);$('shc').querySelectorAll('[data-e]').forEach(r=>r.onclick=()=>ruleForm(+r.dataset.e));
+}
+function ruleForm(i){
+ const x=i>=0?rules[i]:{t:'',k:'i',p:'',r:''},bl=blocks(),sm=(bl[Math.max(0,tI)]||bl[0]||{textContent:''}).textContent.replace(/\s+/g,' ').trim();
+ sheet(`<div class="lb">Judul (opsional)</div><input class="sh-in" id="f_t" value="${esc(x.t)}">
+ <div class="lb">Jenis</div><select id="f_k" style="margin-bottom:10px"><option value="i">Tidak Peka Huruf Besar/Kecil</option><option value="c">Peka Huruf Besar/Kecil</option><option value="re">Ekspresi Reguler</option></select>
+ <div class="lb">Pola</div><input class="sh-in" id="f_p" value="${esc(x.p)}" autocapitalize="off">
+ <div class="lb">Ganti</div><div style="display:flex;gap:8px"><input class="sh-in" id="f_r" value="${esc(x.r)}" autocapitalize="off"><button class="ib" id="f_s" style="background:var(--card);flex:none" aria-label="Dengarkan">${spk}</button></div>
+ <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b>Tes:</b><select id="f_m" style="flex:1"><option value="h">Hasil</option><option value="o">Asli</option></select><button class="ib" id="f_g" style="background:var(--card)" aria-label="Dengarkan tes">${spk}</button></div>
+ <textarea class="sh-in" id="f_o" rows="3">${esc(sm)}</textarea><div class="sh-in" id="f_h" style="white-space:pre-wrap;min-height:60px"></div>
+ <div style="display:flex;gap:10px"><button class="btn" id="f_x" style="flex:1;margin:0;background:var(--card);color:var(--fg)">Batal</button><button class="btn" id="f_v" style="flex:1;margin:0">Simpan</button></div>`+(i>=0?'<div class="row" style="margin-top:12px"><button id="f_d" style="color:#c0392b">Hapus aturan</button></div>':''));
+ $('f_k').value=x.k;
+ const cur=()=>({t:$('f_t').value.trim(),k:$('f_k').value,p:$('f_p').value,r:$('f_r').value}),
+  upd=()=>{$('f_h').textContent=runRule(cur(),$('f_o').value)};
+ ['f_k','f_p','f_r','f_o'].forEach(k=>$(k).oninput=upd);upd();
+ $('f_s').onclick=()=>say($('f_r').value);
+ $('f_g').onclick=()=>say($('f_m').value==='o'?$('f_o').value:$('f_h').textContent);
+ $('f_x').onclick=rulesSheet;
+ $('f_v').onclick=()=>{const n=cur();if(!n.p)return toast('Pola belum diisi');if(n.k==='re'){try{new RegExp(n.p)}catch(e){return toast('Pola regex tidak valid')}}i>=0?rules[i]=n:rules.push(n);ls.set('rules',rules);rulesSheet()};
+ if(i>=0)$('f_d').onclick=()=>{rules.splice(i,1);ls.set('rules',rules);rulesSheet()};
+}
+// ganti teks
+const reps=()=>ls.get('rep:'+bid,[]);
+function repl(root,f,r,one){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let s='',n;while(n=w.nextNode()){for(let k=0;k<n.nodeValue.length;k++)map.push([n,k]);s+=n.nodeValue}
+ const re=new RegExp(rxe(f),'gi'),hit=[];let m;while(m=re.exec(s)){hit.push(m.index);if(one)break}
+ for(const i of hit.reverse()){const g=new Range(),a=map[i],b=map[i+f.length-1];g.setStart(a[0],a[1]);g.setEnd(b[0],b[1]+1);g.deleteContents();g.insertNode(document.createTextNode(r))}return hit.length}
+const rawBody=chBody;chBody=async i=>{const d=document.createElement('template');d.innerHTML=await rawBody(i);for(const x of reps())if(x.all||x.c===i)repl(d.content,x.f,x.r,!x.all);return d.innerHTML};
+async function redraw(){const f=frac();stopT();await load(ci,f)}
+function repSheet(){const l=reps();sheet(`<div style="font-weight:600;margin-bottom:10px">Ganti teks</div><input class="sh-in" id="g_f" placeholder="Cari, mis. *geser baut*" autocapitalize="off"><input class="sh-in" id="g_r" placeholder="Ganti dengan" autocapitalize="off"><div style="display:flex;gap:8px;margin-bottom:8px">${[['g_s','Cari'],['g_1','Ganti'],['g_a','Ganti semua']].map(x=>`<button class="btn" id="${x[0]}" style="flex:1;margin:0;padding:12px 4px">${x[1]}</button>`).join('')}</div><div id="g_o"></div>`+l.map((x,i)=>`<div class="row"><span>${esc(x.f)} &rarr; ${esc(x.r)} <small>(${x.all?'semua':'satu'})</small></span><button data-x="${i}" style="color:#c0392b">Hapus</button></div>`).join(''));
+ const add=async all=>{const f=$('g_f').value,r=$('g_r').value;if(!f)return toast('Isi teks yang dicari');if(!all){const d=document.createElement('template');d.innerHTML=await chBody(ci);if(!repl(d.content,f,r,true))return toast('Tidak ada di bab ini')}ls.set('rep:'+bid,[...reps(),{f,r,all,c:ci}]);await redraw();repSheet();toast('Teks diganti')};
+ $('g_1').onclick=()=>add(false);$('g_a').onclick=()=>add(true);
+ $('g_s').onclick=async()=>{const q=$('g_f').value.toLowerCase();if(!q)return;$('g_o').textContent='Mencari...';const res=await find(q);$('g_o').innerHTML=res.length?res.map((x,j)=>`<div class="li" data-j="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'Tidak ditemukan.';$('g_o').querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{shut();closeP();stopT();load(res[+e.dataset.j].i,0,q)})};
+ $('shc').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{const v=reps();v.splice(+e.dataset.x,1);ls.set('rep:'+bid,v);await redraw();repSheet()})}
+new MutationObserver(()=>{const p=$('pn');if(!pan||p.querySelector('.px'))return;const h=document.createElement('div');h.className='px';h.innerHTML='<button>&larr; Kembali ke bacaan</button>';h.firstChild.onclick=e=>{e.stopPropagation();closeP();setMenu(false)};p.prepend(h);
+ if(pan==='set'){const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Ganti teks';b.onclick=e=>{e.stopPropagation();repSheet()};p.append(b)}}).observe($('pn'),{childList:true});
+window.addEventListener('resize',()=>setTimeout(()=>{if(cur&&cur.el.isConnected&&S.querySelector('.mk'))mark(tS)},250));
+// init
+loadVoices();
+draw();
+(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw()})();
+</script></body></html>
