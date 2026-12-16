@@ -232,8 +232,20 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain 2>&1 | tee ../build.log
-          exit ${PIPESTATUS[0]}
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'GRADLE_EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          GRADLE_EOF
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --console=plain 2>&1 | tee ../build.log
+            [ ${PIPESTATUS[0]} -eq 0 ] && break
+            [ $i -eq 3 ] && exit 1
+            echo "Percobaan $i gagal, mengulang..."
+            sleep 25
+          done
       - name: Ringkasan error
         if: failure()
         run: |
