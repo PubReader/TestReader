@@ -24,6 +24,7 @@ jobs:
           cp index.html www/index.html
           cp node_modules/jszip/dist/jszip.min.js www/
           npx cap init "PubReader" com.pustaka.epub --web-dir www
+          node -e "const f='./capacitor.config.json',c=require(f);c.android={adjustMarginsForEdgeToEdge:'auto'};require('fs').writeFileSync(f,JSON.stringify(c))"
           npx cap add android
           npx cap sync android
           sed -i 's|<application|<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries><application|' android/app/src/main/AndroidManifest.xml
