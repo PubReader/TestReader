@@ -104,6 +104,20 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 #pn.more::after{bottom:-14px}
 #pn.kb{top:8px!important;bottom:auto!important;max-height:calc(100% - 16px);padding-bottom:60vh}
 .g-b .btn:disabled{background:var(--card);color:var(--fg);opacity:.4}.g-r{padding:10px 0;border-bottom:1px solid var(--line);line-height:1.5}.g-r mark{background:#ffd54a;color:#222}
+.ru{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.ru-n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.ru-b{flex:1;min-width:0}.ru-t{font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ru-m{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ru-a{color:var(--mut)}
+.ru-c{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13.5px;max-width:100%;overflow-wrap:anywhere}.ru-c i{color:var(--mut)}
+.ru-k{font-size:12px;color:var(--mut);margin-top:6px}
+.ru-ed{flex:none;border:1.5px solid var(--acc);border-radius:10px;padding:8px 14px;color:var(--acc);font-weight:600}
+.g-b .btn.opt{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc);border:2px solid var(--acc);font-weight:600}
+.g-b .btn.opt.alt{background:var(--card);color:var(--fg);border-color:transparent;font-weight:400}
+.g-b .btn.go{background:#2e7d6b;color:#fff;font-weight:600}
+.g-b .btn.go.alt{background:var(--card);color:var(--mut)}
+.g-b .btn.skip,.g-b .btn.skip.alt{background:transparent;color:var(--fg);border:2px solid var(--line)}
+.g-cs{display:flex;align-items:center;gap:8px;margin:12px 0 2px;color:var(--fg)}.g-cs input{width:20px;height:20px;accent-color:var(--acc)}
+.g-hint{color:var(--mut);font-size:12.5px;line-height:1.45;margin-top:4px}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -260,7 +274,7 @@ function openP(k){pan=k;const p=$('pn');p.style.display='block';R.classList.add(
    if(a==='full'){cfg.full?R.requestFullscreen&&R.requestFullscreen().catch(()=>{}):document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}if(a==='rm'){stopT();applyCfg();load(ci,f0)}else{applyCfg();if(a==='fs'||a==='lh'||a==='ff')setTimeout(()=>goFrac(f0),60)}openP('set')}}
 }
 const tocOf=i=>{let t='';B.toc.forEach(x=>{if(x.i<=i)t=x.t});return t};
-async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await zfile(B.zip,B.spine[i]).async('string'),'text/html');for(const x of reps())if(x.all||x.c===i)repl(d.body,x.f,x.r,x.all?null:x.n||0);tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
+async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await zfile(B.zip,B.spine[i]).async('string'),'text/html');for(const x of reps())if(x.all||x.c===i)repl(d.body,x.f,x.r,x.all?null:x.n||0,x.cs);tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
 async function find(q){const o=[];for(let i=0;i<B.spine.length&&o.length<200;i++){const t=await txt(i),l=t.toLowerCase();let k=l.indexOf(q),n=0;while(k>=0&&o.length<200){o.push({i,n,s:t.slice(Math.max(0,k-30),k+70)});k=l.indexOf(q,k+q.length);n++}}return o}
 // rotasi
 const rots=[['Potret','portrait-primary',0],['Lanskap','landscape-primary',90],['Potret terbalik','portrait-secondary',180],['Lanskap terbalik','landscape-secondary',270]];
@@ -435,7 +449,10 @@ const applyRules=t=>rules.reduce((a,x)=>runRule(x,a),t);
 function say(t){if(!t.trim())return;stopT();const my=++tok;tOn=true;tIcon();utter(chunk(t),my).then(()=>{if(my===tok){tOn=false;tIcon()}})}
 const spk='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg>';
 function rulesSheet(){
- fsheet('Edit ucapan',shut,(rules.length?rules.map((x,i)=>`<div class="row" data-e="${i}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t||x.p)} &rarr; ${esc(x.r)}</span><span style="color:var(--mut);padding-left:10px">Ubah</span></div>`).join(''):'<div class="li" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>')+'<button class="btn" id="ra" style="width:100%;margin-top:12px">Tambah aturan</button>');
+ const tag=x=>x.k==='re'?'Ekspresi reguler':x.k==='c'?'Huruf besar/kecil dibedakan':'';
+ fsheet('Edit ucapan',shut,`<div style="color:var(--mut);font-size:13px;line-height:1.5;margin-bottom:12px">Atur cara kata tertentu dibacakan oleh suara. Aturan dijalankan berurutan mulai dari nomor 1.</div>`+
+  (rules.length?`<div class="lb">${rules.length} aturan</div>`+rules.map((x,i)=>`<div class="ru" data-e="${i}"><div class="ru-n">${i+1}</div><div class="ru-b"><div class="ru-t">${esc(x.t||'Aturan '+(i+1))}</div><div class="ru-m"><span class="ru-c">${esc(x.p)}</span><span class="ru-a">&rarr;</span><span class="ru-c">${x.r?esc(x.r):'<i>(tidak dibaca)</i>'}</span></div>${tag(x)?`<div class="ru-k">${tag(x)}</div>`:''}</div><button class="ru-ed">Ubah</button></div>`).join(''):`<div class="g-c" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>`)+
+  '<button class="btn" id="ra" style="width:100%;margin-top:6px">+ Tambah aturan</button>');
  $('ra').onclick=()=>ruleForm(-1);$('shc').querySelectorAll('[data-e]').forEach(r=>r.onclick=()=>ruleForm(+r.dataset.e));
 }
 function ruleForm(i){
@@ -460,17 +477,19 @@ function ruleForm(i){
 // ganti teks
 const reps=()=>ls.get('rep:'+bid,[]);
 function textMap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let s='',n;while(n=w.nextNode()){for(let k=0;k<n.nodeValue.length;k++)map.push([n,k]);s+=n.nodeValue}return{s,map}}
-const hits=(s,f)=>[...s.matchAll(new RegExp(rxe(f),'gi'))].map(m=>m.index);
-function repl(root,f,r,nth){const{s,map}=textMap(root);let h=hits(s,f);if(nth!=null)h=h.slice(nth,nth+1);
- for(const i of h.reverse()){const [a,x]=map[i],[z,y]=map[i+f.length-1];
+const mre=(f,cs)=>new RegExp('(?<![\\p{L}\\p{N}_*])'+rxe(f).replace(/\s+/g,'\\s+')+'(?![\\p{L}\\p{N}_*])',cs?'gu':'giu');
+const hitsX=(s,f,cs)=>{try{return[...s.matchAll(mre(f,cs))].map(m=>({i:m.index,l:m[0].length}))}catch(e){return[]}};
+const hits=(s,f,cs)=>hitsX(s,f,cs).map(x=>x.i);
+function repl(root,f,r,nth,cs){const{s,map}=textMap(root);let h=hitsX(s,f,cs);if(nth!=null)h=h.slice(nth,nth+1);
+ for(const m of h.reverse()){const i=m.i,[a,x]=map[i],[z,y]=map[i+m.l-1];
   if(a===z)a.nodeValue=a.nodeValue.slice(0,x)+r+a.nodeValue.slice(y+1);
-  else{z.nodeValue=z.nodeValue.slice(y+1);for(let k=i+1;k<i+f.length-1;k++)if(map[k][0]!==a&&map[k][0]!==z)map[k][0].nodeValue='';a.nodeValue=a.nodeValue.slice(0,x)+r}}
+  else{z.nodeValue=z.nodeValue.slice(y+1);for(let k=i+1;k<i+m.l-1;k++)if(map[k][0]!==a&&map[k][0]!==z)map[k][0].nodeValue='';a.nodeValue=a.nodeValue.slice(0,x)+r}}
  return h.length}
-const rawBody=chBody;chBody=async i=>{const d=document.createElement('template');d.innerHTML=await rawBody(i);for(const x of reps())if(x.all||x.c===i)repl(d.content,x.f,x.r,x.all?null:x.n||0);return d.innerHTML};
+const rawBody=chBody;chBody=async i=>{const d=document.createElement('template');d.innerHTML=await rawBody(i);for(const x of reps())if(x.all||x.c===i)repl(d.content,x.f,x.r,x.all?null:x.n||0,x.cs);return d.innerHTML};
 async function redraw(){tc={};const f=frac();stopT();await load(ci,f)}
 function fsheet(title,back,html){sheet(`<div class="sh-h"><button class="ib" id="sb" aria-label="Kembali">&larr;</button>${title}</div>`+html);$('sh').classList.add('fs');$('shc').scrollTop=0;$('sb').onclick=back}
 function repSheet(){let copy=false,target=null,cur_={};
- fsheet('Ganti teks',shut,`<div class="lb">Kata yang diganti</div><input class="sh-in" id="g_f" placeholder="mis. *geser baut*" autocapitalize="off"><div class="lb">Ganti dengan</div><input class="sh-in" id="g_r" autocapitalize="off"><div class="g-b"><button class="btn" id="g_c">Cari</button></div><div class="lb">Simpan ke (file EPUB asli tetap aman)</div><div class="g-b"><button class="btn alt" id="g_i" disabled>Buku ini</button><button class="btn alt" id="g_n" disabled>Salinan baru</button></div><div class="g-b"><button class="btn alt" id="g_1" disabled>Satu per satu</button><button class="btn alt" id="g_a" disabled>Ganti semua</button></div><div id="g_o"><div class="g-c" style="color:var(--mut)">Hasil pencarian muncul di sini.</div></div><div class="g-b" id="g_act"><button class="btn alt" id="g_y" disabled>Ganti ini</button><button class="btn alt" id="g_s" disabled>Lewati</button></div><div class="lb">Riwayat edit</div><div id="g_log"></div>`);
+ fsheet('Ganti teks',shut,`<div class="lb">Kata yang diganti</div><input class="sh-in" id="g_f" placeholder="mis. *geser baut*" autocapitalize="off"><div class="lb">Ganti dengan</div><input class="sh-in" id="g_r" autocapitalize="off"><label class="g-cs"><input type="checkbox" id="g_cs">Sama persis huruf besar/kecil</label><div class="g-hint">Yang dicari harus persis seperti yang diketik. &quot;geser baut&quot; tidak ikut mengganti &quot;*geser baut*&quot; maupun &quot;menggeser baut&quot;.</div><div class="g-b"><button class="btn" id="g_c">Cari</button></div><div class="lb">Simpan ke (file EPUB asli tetap aman)</div><div class="g-b"><button class="btn alt opt" id="g_i" disabled>Buku ini</button><button class="btn alt opt" id="g_n" disabled>Salinan baru</button></div><div class="g-b"><button class="btn alt opt" id="g_1" disabled>Satu per satu</button><button class="btn alt opt" id="g_a" disabled>Ganti semua</button></div><div id="g_o"><div class="g-c" style="color:var(--mut)">Hasil pencarian muncul di sini.</div></div><div class="g-b" id="g_act"><button class="btn alt go" id="g_y" disabled>Ganti ini</button><button class="btn alt skip" id="g_s" disabled>Lewati</button></div><div class="lb">Riwayat edit</div><div id="g_log"></div>`);
  const O=$('g_o'),act=on=>{for(const b of [$('g_y'),$('g_s')]){b.disabled=!on;b.classList.toggle('alt',!on||b.id==='g_s')}},tab=a=>{$('g_1').classList.toggle('alt',a);$('g_a').classList.toggle('alt',!a);$('g_act').style.display=a?'none':'flex'},key=()=>'rep:'+(target||bid),list=()=>ls.get(key(),[]);
  const pick=v=>{copy=v;target=null;$('g_i').classList.toggle('alt',v);$('g_n').classList.toggle('alt',!v)};let q=null;$('g_i').onclick=()=>pick(false);$('g_n').onclick=()=>pick(true);
  const log=()=>{const l=list();$('g_log').innerHTML=l.length?l.map((x,i)=>`<div class="row"><span>${esc(x.f)} &rarr; ${esc(x.r)}<small style="display:block;color:var(--mut)">${x.all?'Semua':esc(x.s||'Satu kata')}<br>${x.d?new Date(x.d).toLocaleString('id-ID'):''}</small></span><button data-x="${i}" style="color:var(--acc);font-weight:600">Kembalikan</button></div>`).reverse().join(''):'<div class="li">Belum ada edit.</div>';
@@ -478,28 +497,28 @@ function repSheet(){let copy=false,target=null,cur_={};
  const save=async x=>{if(copy&&!target){const id=bid+'|'+x.d,m={...B.meta,id,title:B.meta.title+' (edit)'},v=await db('f','readonly',s=>s.get(bid));await db('f','readwrite',s=>s.put(v,id));await db('m','readwrite',s=>s.put(m));books.push(m);ls.set('rep:'+id,reps());ls.set('p:'+id,ls.get('p:'+bid,{c:ci,s:0}));target=id;draw()}
   ls.set(key(),[...list(),x]);if(target)tc={};else await redraw();log()};
  // isi bab sesuai tujuan simpan
- const body=async c=>{const d=document.createElement('template');d.innerHTML=await rawBody(c);for(const x of list())if(x.all||x.c===c)repl(d.content,x.f,x.r,x.all?null:x.n||0);return textMap(d.content).s};
+ const body=async c=>{const d=document.createElement('template');d.innerHTML=await rawBody(c);for(const x of list())if(x.all||x.c===c)repl(d.content,x.f,x.r,x.all?null:x.n||0,x.cs);return textMap(d.content).s};
  
  const has=async(c,f)=>(await txt(c)).toLowerCase().includes(f.toLowerCase().replace(/\s+/g,' '))||list().some(x=>x.c===c||x.all);
  // tampilkan satu kemunculan mulai dari bab c, urutan ke-n; done = jumlah bab yang sudah dilewati
  const step=async(c,n,done)=>{const me=q;act(false);O.innerHTML='<div class="g-c">Mencari...</div>';
-  for(;done<=B.spine.length;c=(c+1)%B.spine.length,n=0,done++){if(!await has(c,me.f))continue;const t=await body(c),h=hits(t,me.f);if(me!==q||!O.isConnected)return;if(n>=h.length||(done===B.spine.length&&c!==me.start))continue;
-   O.innerHTML=`<div class="g-c"><small style="color:var(--mut)">${esc(tocOf(c))} · ke-${n+1} dari ${h.length} di bab ini</small><br>${snip(t,h[n],me.f)}</div>`;act(true);
+  for(;done<=B.spine.length;c=(c+1)%B.spine.length,n=0,done++){if(!await has(c,me.f))continue;const t=await body(c),h=hitsX(t,me.f,me.cs);if(me!==q||!O.isConnected)return;if(n>=h.length||(done===B.spine.length&&c!==me.start))continue;
+   O.innerHTML=`<div class="g-c"><small style="color:var(--mut)">${esc(tocOf(c))} · ke-${n+1} dari ${h.length} di bab ini</small><br>${snip(t,h[n].i,h[n].l)}</div>`;act(true);
    $('g_s').onclick=()=>step(c,n+1,done);
-   $('g_y').onclick=async()=>{act(false);const r=$('g_r').value,i=h[n];document.activeElement.blur();await save({f:me.f,r,all:false,c,n,d:Date.now(),s:t.slice(Math.max(0,i-25),i+me.f.length+25)});toast('1 kata diganti');step(c,n+hits(r,me.f).length,done)};return}
+   $('g_y').onclick=async()=>{act(false);const r=$('g_r').value,i=h[n].i;document.activeElement.blur();await save({f:me.f,r,all:false,c,n,d:Date.now(),s:t.slice(Math.max(0,i-25),i+h[n].l+25),cs:me.cs});toast('1 kata diganti');step(c,n+hits(r,me.f,me.cs).length,done)};return}
   O.innerHTML='<div class="g-c">Tidak ada lagi yang cocok.</div>'};
- const snip=(t,i,f)=>`…${esc(t.slice(Math.max(0,i-50),i))}<mark>${esc(t.slice(i,i+f.length))}</mark>${esc(t.slice(i+f.length,i+f.length+50))}…`;
+ const snip=(t,i,l)=>`…${esc(t.slice(Math.max(0,i-50),i))}<mark>${esc(t.slice(i,i+l))}</mark>${esc(t.slice(i+l,i+l+50))}…`;
  const one=()=>{tab(false);step(q.start,0,0)};
  const all=async()=>{const me=q;tab(true);O.innerHTML='<div class="g-c">Menghitung...</div>';let total=0;const rows=[];
-  for(let c=0;c<B.spine.length;c++){if(!await has(c,me.f))continue;const t=await body(c);for(const i of hits(t,me.f)){total++;if(rows.length<300)rows.push(`<div class="g-r">${snip(t,i,me.f)} <small style="color:var(--mut)">(${esc(tocOf(c))})</small></div>`)}}
+  for(let c=0;c<B.spine.length;c++){if(!await has(c,me.f))continue;const t=await body(c);for(const m of hitsX(t,me.f,me.cs)){total++;if(rows.length<300)rows.push(`<div class="g-r">${snip(t,m.i,m.l)} <small style="color:var(--mut)">(${esc(tocOf(c))})</small></div>`)}}
   if(me!==q||!O.isConnected||$('g_act').style.display!=='none')return;
   if(!total){O.innerHTML='<div class="g-c">Tidak ada yang cocok.</div>';return}
-  O.innerHTML=`<div class="g-c"><b>Ada ${total} kata di seluruh buku</b><div class="g-b"><button class="btn" id="g_all">Ganti semua ${total} kata</button></div>${rows.join('')}${total>rows.length?`<div class="g-r">…dan ${total-rows.length} lainnya</div>`:''}</div>`;
-  $('g_all').onclick=async()=>{$('g_all').disabled=true;document.activeElement.blur();await save({f:me.f,r:$('g_r').value,all:true,c:ci,d:Date.now()});O.innerHTML=`<div class="g-c">${total} kata sudah diganti.</div>`}};
+  O.innerHTML=`<div class="g-c"><b>Ada ${total} kata di seluruh buku</b><div class="g-b"><button class="btn go" id="g_all">Ganti semua ${total} kata</button></div>${rows.join('')}${total>rows.length?`<div class="g-r">…dan ${total-rows.length} lainnya</div>`:''}</div>`;
+  $('g_all').onclick=async()=>{$('g_all').disabled=true;document.activeElement.blur();await save({f:me.f,r:$('g_r').value,all:true,c:ci,d:Date.now(),cs:me.cs});O.innerHTML=`<div class="g-c">${total} kata sudah diganti.</div>`}};
  const enable=on=>{for(const i of ['g_i','g_n','g_1','g_a'])$(i).disabled=!on;if(on){pick(copy);$('g_i').classList.toggle('alt',copy)}else{for(const i of ['g_i','g_n','g_1','g_a'])$(i).classList.add('alt');act(false);$('g_act').style.display='flex'}};
- $('g_c').onclick=()=>{const f=$('g_f').value;document.activeElement.blur();if(!f)return toast('Isi kata yang dicari');q={f,start:ci};enable(true);one()};
+ $('g_c').onclick=()=>{const f=$('g_f').value;document.activeElement.blur();if(!f)return toast('Isi kata yang dicari');q={f,start:ci,cs:$('g_cs').checked};enable(true);one()};
  $('g_f').oninput=()=>{q=null;enable(false);O.innerHTML='<div class="g-c" style="color:var(--mut)">Tekan Cari untuk melihat hasil.</div>'};
- $('g_f').onkeydown=e=>{if(e.key==='Enter')$('g_c').click()};
+ $('g_cs').onchange=()=>$('g_f').oninput();$('g_f').onkeydown=e=>{if(e.key==='Enter')$('g_c').click()};
  $('g_1').onclick=one;$('g_a').onclick=all;
  log()}
 async function jump(i,q,n){stopT();await load(i);await wait();const root=C.querySelector(`section[data-ci="${i}"]`)||C,w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let t='',e;
