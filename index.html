@@ -89,6 +89,13 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 #c section+section{margin-top:2.4em;padding-top:1.4em;border-top:1px solid color-mix(in srgb,var(--rf) 18%,var(--rb))}
 #rd,#ft{transition:filter .2s,opacity .2s}
 .po #rd,.po #ft{filter:blur(3.5px);opacity:.5}
+.mk{position:absolute;background:var(--hl);opacity:.5;border-radius:3px;pointer-events:none}
+#pn{left:50%;right:auto;transform:translateX(-50%);width:min(620px,calc(100% - 20px))}
+#sh>div{max-width:640px;margin:0 auto}
+.px{position:sticky;top:-14px;z-index:2;background:var(--pn);margin:-14px -14px 8px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.px button{padding:6px 0;color:var(--acc);font-weight:600}
+#tp,#bt{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+@media (orientation:landscape){#pn{top:8px!important;bottom:auto!important;max-height:calc(100% - 16px)}#sh>div{max-height:94%}}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -181,7 +188,7 @@ async function openBook(id){
  const f=await db('f','readonly',s=>s.get(id));if(!f)return;
  B=await parse(await JSZip.loadAsync(f));bid=id;tc={};B.meta=books.find(b=>b.id===id);
  R.style.display='block';history.pushState({r:1},'');applyCfg();setMenu(false);$('tt').textContent=$('hdt').textContent=B.meta.title;
- const p=ls.get('p:'+id,{c:0,s:0});let c0=Math.min(p.c,B.spine.length-1);if(c0===0&&!p.s&&B.toc[0])c0=B.toc[0].i;await load(c0,p.s);
+ const p=ls.get('p:'+id,{c:0,s:0});let c0=Math.min(p.c,B.spine.length-1);if(c0===0&&!p.s&&B.toc[0])c0=B.toc[0].i;await load(c0,p.s);const t=ls.get('tp:'+id,null);if(t){await wait();t.c===c0?goLast(t,false):ask(t)}
 }
 async function load(...a){try{await loadX(...a)}catch(e){toast('Gagal buka bab: '+(e&&e.message||e))}}
 const mode=()=>cfg.rm||'chapter';
@@ -303,10 +310,23 @@ function sents(s){const o=[],re=/[^.!?…]*[.!?…]+["'”’)\]]*\s*|[^.!?…]+
  const r=[];for(const x of o){const p=r[r.length-1];if(p&&(/^[a-z]/.test(x.t)||(/\d\.$/.test(p.t)&&/^\d/.test(x.t))||ABR.test(p.t)||p.t.length<6)){p.b=x.b;p.t=s.slice(p.a,p.b)}else r.push({a:x.a,b:x.b,t:x.t})}
  return r}
 const chunk=t=>{if(t.length<=240)return[t];const o=[];let c='';t.split(' ').forEach(w=>{if((c+' '+w).length>240&&c){o.push(c);c=w}else c=c?c+' '+w:w});if(c)o.push(c);return o};
-const HL=(window.CSS&&CSS.highlights&&window.Highlight)?new Highlight():null;if(HL)CSS.highlights.set('tts',HL);
-function clearHl(){if(HL)HL.clear();C.querySelectorAll('.tts').forEach(e=>e.classList.remove('tts'))}
+
+function clearHl(){S.querySelectorAll('.mk').forEach(e=>e.remove())}
 function follow(r){if(mode()==='hpage'){const W=S.clientWidth,pg=Math.floor((r.left+S.scrollLeft+2)/W);if(Math.abs(S.scrollLeft-pg*W)>4)S.scrollTo({left:pg*W,behavior:'smooth'});return}const top=S.getBoundingClientRect().top;if(r.top<top+60||r.bottom>innerHeight-80)S.scrollTo({top:S.scrollTop+r.top-innerHeight*.3,behavior:'smooth'})}
-function mark(k){clearHl();const x=cur.ss[k];if(HL){const a=cur.map[x.a],b=cur.map[x.b-1];if(a&&b){const r=new Range();r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]+1);HL.add(r);follow(r.getBoundingClientRect());return}}cur.el.classList.add('tts');follow(cur.el.getBoundingClientRect())}
+function mark(k){clearHl();const x=cur.ss[k],a=cur.map[x.a],b=cur.map[x.b-1],r=new Range();if(a&&b){r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]+1)}else r.selectNodeContents(cur.el);
+ const o=S.getBoundingClientRect();for(const q of r.getClientRects()){const d=document.createElement('div');d.className='mk';d.style.cssText=`left:${q.left-o.left+S.scrollLeft}px;top:${q.top-o.top+S.scrollTop}px;width:${q.width}px;height:${q.height}px`;S.append(d)}
+ follow(r.getBoundingClientRect());savePos(cur.el,k)}
+// posisi TTS tersimpan
+const inCh=c=>{const l=blocks();if(mode()!=='all')return c===ci?l:[];const q=C.querySelector(`section[data-ci="${c}"]`);return q?l.filter(e=>q.contains(e)):[]};
+const chOf=el=>{const q=el.closest('section[data-ci]');return q?+q.dataset.ci:ci};
+function savePos(el,k){if(!el)return;const c=chOf(el),i=inCh(c).indexOf(el);if(i>=0)ls.set('tp:'+bid,{c,i,s:k})}
+const idxOf=t=>blocks().indexOf(inCh(t.c)[t.i]);
+const wait=()=>new Promise(r=>setTimeout(r,450));
+async function goLast(t,play){if(idxOf(t)<0){stopT();await load(t.c);await wait()}const i=idxOf(t);if(i<0)return;enterTTS();if(play)return speak(i,t.s);
+ const el=blocks()[i],m=sentMap(el),ss=sents(m.s);cur={el,map:m.map,ss};tI=i;tS=Math.min(t.s,ss.length-1);mark(tS);info()}
+const lbl=(c,i)=>{const n=tocOf(c)||'Bab '+(c+1);return esc(n.length>28?n.slice(0,28)+'…':n)+', par. '+(i+1)};
+function ask(t){enterTTS();const top=S.getBoundingClientRect().top,bl=blocks(),vi=Math.max(0,bl.findIndex(b=>{const r=b.getBoundingClientRect();return r.top>=top&&r.left>=0})),c=chOf(bl[vi]);
+ dlg('Lanjut dari mana?',`Terakhir: <b>${lbl(t.c,t.i)}</b><br>Layar: <b>${lbl(c,inCh(c).indexOf(bl[vi]))}</b>`,[['Dari layar ini',()=>speak(vi),1],['Bacaan terakhir',()=>goLast(t,true)]])}
 // suara
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
 function halt(){try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
@@ -319,16 +339,17 @@ function enterTTS(){if(tm)return;tm=true;R.classList.add('tm');setMenu(false);hi
 function exitTTS(){tm=false;R.classList.remove('tm');setMenu(false);stopT();info()}
 $('ttsb').onclick=()=>tm?history.back():enterTTS();$('tx').onclick=()=>history.back();$('tg').onclick=()=>{pan==='tts'?closeP():openP('tts')};
 $('tfab').onclick=()=>tOn?stopT():startT();
-$('tpv').onclick=()=>{if(tI<0)return speak(0);tS>0?speak(tI,tS-1):speak(Math.max(0,tI-1))};
-$('tnx').onclick=()=>{if(tI<0)return speak(0);cur&&tS+1<cur.ss.length?speak(tI,tS+1):speak(tI+1)};
+$('tpv').onclick=()=>{if(tI<0)return startT();tS>0?speak(tI,tS-1):speak(Math.max(0,tI-1))};
+$('tnx').onclick=()=>{if(tI<0)return startT();cur&&tS+1<cur.ss.length?speak(tI,tS+1):speak(tI+1)};
 let dlgOpen=false;
 function dlg(t,m,bt){dlgOpen=true;imm();const d=$('dlg');d.innerHTML=`<div class="dlc"><h3>${esc(t)}</h3><p>${m}</p><div class="dlb">${bt.map((b,i)=>`<button class="btn ${b[2]?'':'s'}" data-i="${i}">${esc(b[0])}</button>`).join('')}</div></div>`;d.style.display='flex';d.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const f=bt[+b.dataset.i][1];closeDlg();f&&f()}}
 function closeDlg(){dlgOpen=false;$('dlg').style.display='none';imm()}
 const unlockRot=async()=>{const so=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.ScreenOrientation;try{if(so)await so.unlock();else if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}};
 function chapOf(bl,i){for(let k=Math.min(i,bl.length-1);k>=0;k--){const e=bl[k],t=e.textContent.replace(/\s+/g,' ').trim();if(/^H[1-6]$/.test(e.tagName)||(/^(bab|chapter|chap|part)\b/i.test(t)&&t.length<80))return(t.length>40?t.slice(0,40)+'…':t)+' · paragraf '+(i+1)}return'Paragraf '+(i+1)}
-function startT(){const bl=blocks(),top=S.getBoundingClientRect().top,vi=Math.max(0,bl.findIndex(b=>b.getBoundingClientRect().top>=top));
- if(tI>=0&&tI<bl.length){const r=bl[tI].getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)return speak(tI,tS);
-  if(Math.abs(r.top-top)>innerHeight*3){const last=tI,ls_=tS;return dlg('Bacaanmu melompat jauh',`Terakhir kamu mendengarkan di <b>${esc(chapOf(bl,last))}</b>, tapi layar sekarang ada di <b>${esc(chapOf(bl,vi))}</b>.<br>Mau lanjut dari sini, atau kembali ke bacaan terakhir?`,[['Lanjut dari sini',()=>speak(vi),1],['Kembali ke bacaan terakhir',()=>speak(last,ls_)]])}}
+function startT(){const bl=blocks(),top=S.getBoundingClientRect().top,vi=Math.max(0,bl.findIndex(b=>{const r=b.getBoundingClientRect();return r.top>=top&&r.left>=0}));
+ const vis=e=>{const r=e.getBoundingClientRect();return r.bottom>top&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+ if(tI>=0&&bl[tI]&&vis(bl[tI]))return speak(tI,tS);
+ const t=ls.get('tp:'+bid,null);if(t){const k=idxOf(t);if(k<0)return ask(t);if(vis(bl[k]))return speak(k,t.s);const r=bl[k].getBoundingClientRect();if(Math.abs(r.top-top)>innerHeight*3||Math.abs(r.left)>innerWidth*3)return ask(t)}
  speak(vi)}
 function stopT(){tok++;tOn=false;bg=null;tEnd=0;clearTimeout(tmrH);halt();clearHl();tIcon()}
 function armT(){clearTimeout(tmrH);tEnd=0;if(cfg.tmr>0){tEnd=Date.now()+cfg.tmr*60000;tmrH=setTimeout(timeUp,cfg.tmr*60000)}}
@@ -346,7 +367,7 @@ function bgStart(){const T=NT();if(!T||!cur||tI<0)return;const bl=blocks(),my=++
  out:for(let b=tI;b<bl.length;b++){const ss=b===tI?cur.ss:sents(sentMap(bl[b]).s);
   for(let k=b===tI?tS+1:0;k<ss.length;k++){const t=applyRules(ss[k].t);if(!/[\p{L}\p{N}]/u.test(t))continue;items.push({b,k,t});est+=t.length/(13*cfg.rate);if(est>lim||items.length>=500)break out}}
  const o=bg={my,items,pos:0,done:false};
- items.forEach((it,n)=>chunk(it.t).forEach((p,j,a)=>{const pr=T.speak(tparm(p,1));if(j===a.length-1)pr.then(()=>{if(bg===o){o.pos=n+1;if(n===items.length-1)o.done=true}}).catch(()=>{})}))}
+ items.forEach((it,n)=>chunk(it.t).forEach((p,j,a)=>{const pr=T.speak(tparm(p,1));if(j===a.length-1)pr.then(()=>{if(bg===o){o.pos=n+1;savePos(blocks()[it.b],it.k);if(n===items.length-1)o.done=true}}).catch(()=>{})}))}
 function bgBack(){if(!bg)return;setTimeout(()=>{const o=bg;if(!o)return;bg=null;halt();tok++;
  if(tEnd&&Date.now()>=tEnd){timeUp();return}
  if(!o.items.length||o.done){speak((o.items.length?o.items[o.items.length-1].b:tI)+1);return}
@@ -367,66 +388,5 @@ let tx0=0,ty0=0;
 S.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
 S.addEventListener('touchend',e=>{const m=mode();if(m!=='hpage'&&m!=='vpage')return;if(pan||menu||cpOpen||dlgOpen||getSelection().toString())return;
  const t=e.changedTouches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;
- if(m==='hpage'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)pageStep(dx<0?1:-1);
- else if(m==='vpage'&&Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.5)pageStep(dy<0?1:-1)},{passive:true});
-window.addEventListener('resize',()=>{if(R.style.display==='block'&&mode()==='hpage'){const f=frac();C.style.setProperty('--pw',S.clientWidth+'px');setTimeout(()=>goFrac(f),80)}});
-let medT=0;
-function media(){clearTimeout(medT);medT=setTimeout(()=>{if(!window.PubNative||!B)return;const show=tm&&R.style.display==='block';try{PubNative.media(B.meta&&B.meta.title||'',tocT()||'',!!tOn,show)}catch(e){}},120)}
-const tnotif=()=>{tI>=0?speak(tI,tS):startT();if(document.hidden&&cfg.bg)setTimeout(()=>{if(tOn&&!bg)bgStart()},500)};
-window.__mc=a=>{if(a==='play'){if(!tOn)tnotif()}else if(a==='pause'){if(tOn)stopT()}else if(a==='toggle'){tOn?stopT():tnotif()}else if(a==='next')$('tnx').onclick();else if(a==='prev')$('tpv').onclick()};
-// ---------- warna kustom
-const h2=n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0');
-function parseHex(s){s=String(s).trim().replace('#','');if(/^[0-9a-f]{3}$/i.test(s))s=s.replace(/./g,'$&$&');if(/^[0-9a-f]{6}$/i.test(s))s+='ff';if(!/^[0-9a-f]{8}$/i.test(s))return null;return{r:parseInt(s.slice(0,2),16),g:parseInt(s.slice(2,4),16),b:parseInt(s.slice(4,6),16),a:parseInt(s.slice(6,8),16)}}
-const toHex8=c=>h2(c.r)+h2(c.g)+h2(c.b)+h2(c.a),toHex=c=>'#'+h2(c.r)+h2(c.g)+h2(c.b)+(Math.round(c.a)<255?h2(c.a):'');
-const lum=h=>{const c=parseHex(h)||{r:0,g:0,b:0};return(.299*c.r+.587*c.g+.114*c.b)/255};
-function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const m=Math.max(r,g,b),n=Math.min(r,g,b),d=m-n;let h=0;if(d){h=m===r?((g-b)/d)%6:m===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return{h,s:m?d/m*100:0,v:m*100}}
-function hsv2rgb(h,s,v){s/=100;v/=100;const f=n=>{const k=(n+h/60)%6;return(v-v*s*Math.max(0,Math.min(k,4-k,1)))*255};return{r:f(5),g:f(3),b:f(1)}}
-function openCP(k){const c=parseHex(cfg[k])||{r:0,g:0,b:0,a:255};cp=Object.assign({k,tab:'hsv'},c,rgb2hsv(c.r,c.g,c.b));cpOpen=true;closeP();renderCP();$('cp').style.display='flex'}
-function closeCP(){cpOpen=false;$('cp').style.display='none'}
-function renderCP(){const t=cp.tab,L={hsv:'HSV',rgb:'RGB',hex:'HEX'};
- const sl=(id,l,mx,v)=>`<div class="cs"><span>${l}</span><input type="range" id="ch_${id}" min="0" max="${mx}" value="${Math.round(v)}"><b id="ch_${id}v">${Math.round(v)}</b></div>`;
- const b=t==='hsv'?sl('h','H',360,cp.h)+sl('s','S',100,cp.s)+sl('v','V',100,cp.v):t==='rgb'?sl('r','R',255,cp.r)+sl('g','G',255,cp.g)+sl('b','B',255,cp.b)+sl('a','A',255,cp.a):`<div class="cs"><span>HEX</span><input class="sh-in" id="ch_x" value="${toHex8(cp).toUpperCase()}" maxlength="8" autocapitalize="characters" autocomplete="off" style="margin:0"></div><div class="lb" style="margin:0 0 4px">RRGGBB atau RRGGBBAA</div>`;
- $('cp').innerHTML=`<div class="cpc"><div class="cpt">${Object.keys(L).map(x=>`<button data-t="${x}" class="${x===t?'on':''}">${L[x]}</button>`).join('')}</div><div class="cpsw"><i id="cpsw"></i></div>${b}<div class="cpa"><button class="btn" id="cpx">Batal</button><button class="btn" id="cpo">OK</button></div></div>`;
- const upd=()=>{$('cpsw').style.background=`rgba(${Math.round(cp.r)},${Math.round(cp.g)},${Math.round(cp.b)},${(cp.a/255).toFixed(3)})`};upd();
- $('cp').querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{cp.tab=x.dataset.t;renderCP()});
- if(t==='hsv')['h','s','v'].forEach(n=>$('ch_'+n).oninput=e=>{cp[n]=+e.target.value;Object.assign(cp,hsv2rgb(cp.h,cp.s,cp.v));$('ch_'+n+'v').textContent=e.target.value;upd()});
- if(t==='rgb')['r','g','b','a'].forEach(n=>$('ch_'+n).oninput=e=>{cp[n]=+e.target.value;if(n!=='a')Object.assign(cp,rgb2hsv(cp.r,cp.g,cp.b));$('ch_'+n+'v').textContent=e.target.value;upd()});
- if(t==='hex')$('ch_x').oninput=e=>{const c=parseHex(e.target.value);if(c){Object.assign(cp,c,rgb2hsv(c.r,c.g,c.b));upd()}};
- $('cpx').onclick=()=>{closeCP();openP('set')};
- $('cpo').onclick=()=>{cfg[cp.k]=toHex(cp);closeCP();applyCfg();openP('set')}}
-$('cp').onclick=e=>{if(e.target.id==='cp'){closeCP();openP('set')}};
-
-// ---------- edit ucapan
-let rules=ls.get('rules',[]);
-const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-function runRule(x,t){if(!x.p)return t;try{const re=new RegExp(x.k==='re'?x.p:rxe(x.p),x.k==='i'?'gi':'g');return t.replace(re,x.k==='re'?x.r:()=>x.r)}catch(e){return t}}
-const applyRules=t=>rules.reduce((a,x)=>runRule(x,a),t);
-function say(t){if(!t.trim())return;stopT();const my=++tok;tOn=true;tIcon();utter(chunk(t),my).then(()=>{if(my===tok){tOn=false;tIcon()}})}
-const spk='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg>';
-function rulesSheet(){
- sheet('<div style="font-weight:600;margin-bottom:10px">Edit ucapan</div>'+(rules.length?rules.map((x,i)=>`<div class="row" data-e="${i}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t||x.p)} &rarr; ${esc(x.r)}</span><span style="color:var(--mut);padding-left:10px">Ubah</span></div>`).join(''):'<div class="li" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>')+'<button class="btn" id="ra" style="width:100%;margin-top:12px">Tambah aturan</button>');
- $('ra').onclick=()=>ruleForm(-1);$('shc').querySelectorAll('[data-e]').forEach(r=>r.onclick=()=>ruleForm(+r.dataset.e));
-}
-function ruleForm(i){
- const x=i>=0?rules[i]:{t:'',k:'i',p:'',r:''},bl=blocks(),sm=(bl[Math.max(0,tI)]||bl[0]||{textContent:''}).textContent.replace(/\s+/g,' ').trim();
- sheet(`<div class="lb">Judul (opsional)</div><input class="sh-in" id="f_t" value="${esc(x.t)}">
- <div class="lb">Jenis</div><select id="f_k" style="margin-bottom:10px"><option value="i">Tidak Peka Huruf Besar/Kecil</option><option value="c">Peka Huruf Besar/Kecil</option><option value="re">Ekspresi Reguler</option></select>
- <div class="lb">Pola</div><input class="sh-in" id="f_p" value="${esc(x.p)}" autocapitalize="off">
- <div class="lb">Ganti</div><div style="display:flex;gap:8px"><input class="sh-in" id="f_r" value="${esc(x.r)}" autocapitalize="off"><button class="ib" id="f_s" style="background:var(--card);flex:none" aria-label="Dengarkan">${spk}</button></div>
- <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b>Tes:</b><select id="f_m" style="flex:1"><option value="h">Hasil</option><option value="o">Asli</option></select><button class="ib" id="f_g" style="background:var(--card)" aria-label="Dengarkan tes">${spk}</button></div>
- <textarea class="sh-in" id="f_o" rows="3">${esc(sm)}</textarea><div class="sh-in" id="f_h" style="white-space:pre-wrap;min-height:60px"></div>
- <div style="display:flex;gap:10px"><button class="btn" id="f_x" style="flex:1;margin:0;background:var(--card);color:var(--fg)">Batal</button><button class="btn" id="f_v" style="flex:1;margin:0">Simpan</button></div>`+(i>=0?'<div class="row" style="margin-top:12px"><button id="f_d" style="color:#c0392b">Hapus aturan</button></div>':''));
- $('f_k').value=x.k;
- const cur=()=>({t:$('f_t').value.trim(),k:$('f_k').value,p:$('f_p').value,r:$('f_r').value}),
-  upd=()=>{$('f_h').textContent=runRule(cur(),$('f_o').value)};
- ['f_k','f_p','f_r','f_o'].forEach(k=>$(k).oninput=upd);upd();
- $('f_s').onclick=()=>say($('f_r').value);
- $('f_g').onclick=()=>say($('f_m').value==='o'?$('f_o').value:$('f_h').textContent);
- $('f_x').onclick=rulesSheet;
- $('f_v').onclick=()=>{const n=cur();if(!n.p)return toast('Pola belum diisi');if(n.k==='re'){try{new RegExp(n.p)}catch(e){return toast('Pola regex tidak valid')}}i>=0?rules[i]=n:rules.push(n);ls.set('rules',rules);rulesSheet()};
- if(i>=0)$('f_d').onclick=()=>{rules.splice(i,1);ls.set('rules',rules);rulesSheet()};
-}
-// init
-loadVoices();
-(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw()})();
-</script></body></html>
+ if(m==='hpage'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)pageStep(d
+... (11 KB left)
