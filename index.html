@@ -103,6 +103,7 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 .more::after{content:'';display:block;position:sticky;bottom:-18px;height:96px;margin-top:-96px;background:linear-gradient(transparent,var(--pn) 88%);pointer-events:none}
 #pn.more::after{bottom:-14px}
 #pn.kb{top:8px!important;bottom:auto!important;max-height:calc(100% - 16px);padding-bottom:60vh}
+.g-b .btn:disabled{background:var(--card);color:var(--fg);opacity:.4}.g-r{padding:10px 0;border-bottom:1px solid var(--line);line-height:1.5}.g-r mark{background:#ffd54a;color:#222}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -469,30 +470,37 @@ const rawBody=chBody;chBody=async i=>{const d=document.createElement('template')
 async function redraw(){tc={};const f=frac();stopT();await load(ci,f)}
 function fsheet(title,back,html){sheet(`<div class="sh-h"><button class="ib" id="sb" aria-label="Kembali">&larr;</button>${title}</div>`+html);$('sh').classList.add('fs');$('shc').scrollTop=0;$('sb').onclick=back}
 function repSheet(){let copy=false,target=null,cur_={};
- fsheet('Ganti teks',shut,`<div class="lb">Kata yang diganti</div><input class="sh-in" id="g_f" placeholder="mis. *geser baut*" autocapitalize="off"><div class="lb">Ganti dengan</div><input class="sh-in" id="g_r" autocapitalize="off"><div class="lb">Simpan ke (file EPUB asli tetap aman)</div><div class="g-b"><button class="btn" id="g_i">Buku ini</button><button class="btn alt" id="g_n">Salinan baru</button></div><div class="g-b"><button class="btn" id="g_1">Satu per satu</button><button class="btn alt" id="g_a">Ganti semua</button></div><div id="g_o"></div><div class="lb">Riwayat edit</div><div id="g_log"></div>`);
- const O=$('g_o'),key=()=>'rep:'+(target||bid),list=()=>ls.get(key(),[]);
- const pick=v=>{copy=v;target=null;$('g_i').classList.toggle('alt',v);$('g_n').classList.toggle('alt',!v)};$('g_i').onclick=()=>pick(false);$('g_n').onclick=()=>pick(true);
+ fsheet('Ganti teks',shut,`<div class="lb">Kata yang diganti</div><input class="sh-in" id="g_f" placeholder="mis. *geser baut*" autocapitalize="off"><div class="lb">Ganti dengan</div><input class="sh-in" id="g_r" autocapitalize="off"><div class="g-b"><button class="btn" id="g_c">Cari</button></div><div class="lb">Simpan ke (file EPUB asli tetap aman)</div><div class="g-b"><button class="btn alt" id="g_i" disabled>Buku ini</button><button class="btn alt" id="g_n" disabled>Salinan baru</button></div><div class="g-b"><button class="btn alt" id="g_1" disabled>Satu per satu</button><button class="btn alt" id="g_a" disabled>Ganti semua</button></div><div id="g_o"><div class="g-c" style="color:var(--mut)">Hasil pencarian muncul di sini.</div></div><div class="g-b" id="g_act"><button class="btn alt" id="g_y" disabled>Ganti ini</button><button class="btn alt" id="g_s" disabled>Lewati</button></div><div class="lb">Riwayat edit</div><div id="g_log"></div>`);
+ const O=$('g_o'),act=on=>{for(const b of [$('g_y'),$('g_s')]){b.disabled=!on;b.classList.toggle('alt',!on||b.id==='g_s')}},tab=a=>{$('g_1').classList.toggle('alt',a);$('g_a').classList.toggle('alt',!a);$('g_act').style.display=a?'none':'flex'},key=()=>'rep:'+(target||bid),list=()=>ls.get(key(),[]);
+ const pick=v=>{copy=v;target=null;$('g_i').classList.toggle('alt',v);$('g_n').classList.toggle('alt',!v)};let q=null;$('g_i').onclick=()=>pick(false);$('g_n').onclick=()=>pick(true);
  const log=()=>{const l=list();$('g_log').innerHTML=l.length?l.map((x,i)=>`<div class="row"><span>${esc(x.f)} &rarr; ${esc(x.r)}<small style="display:block;color:var(--mut)">${x.all?'Semua':esc(x.s||'Satu kata')}<br>${x.d?new Date(x.d).toLocaleString('id-ID'):''}</small></span><button data-x="${i}" style="color:var(--acc);font-weight:600">Kembalikan</button></div>`).reverse().join(''):'<div class="li">Belum ada edit.</div>';
-  $('g_log').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{const v=list(),[o]=v.splice(+e.dataset.x,1);if(!o.all)for(const y of v.slice(+e.dataset.x))if(!y.all&&y.c===o.c&&y.f===o.f&&y.n>=o.n)y.n++;ls.set(key(),v);if(!target)await redraw();O.innerHTML='';log();toast('Edit dikembalikan')})};
+  $('g_log').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{const v=list(),[o]=v.splice(+e.dataset.x,1);if(!o.all)for(const y of v.slice(+e.dataset.x))if(!y.all&&y.c===o.c&&y.f===o.f&&y.n>=o.n)y.n++;ls.set(key(),v);if(!target)await redraw();log();if(q)one();toast('Edit dikembalikan')})};
  const save=async x=>{if(copy&&!target){const id=bid+'|'+x.d,m={...B.meta,id,title:B.meta.title+' (edit)'},v=await db('f','readonly',s=>s.get(bid));await db('f','readwrite',s=>s.put(v,id));await db('m','readwrite',s=>s.put(m));books.push(m);ls.set('rep:'+id,reps());ls.set('p:'+id,ls.get('p:'+bid,{c:ci,s:0}));target=id;draw()}
   ls.set(key(),[...list(),x]);if(target)tc={};else await redraw();log()};
  // isi bab sesuai tujuan simpan
  const body=async c=>{const d=document.createElement('template');d.innerHTML=await rawBody(c);for(const x of list())if(x.all||x.c===c)repl(d.content,x.f,x.r,x.all?null:x.n||0);return textMap(d.content).s};
- const input=()=>{const f=$('g_f').value,r=$('g_r').value;document.activeElement.blur();if(!f){toast('Isi kata yang dicari');return}return{f,r}};
+ 
  const has=async(c,f)=>(await txt(c)).toLowerCase().includes(f.toLowerCase().replace(/\s+/g,' '))||list().some(x=>x.c===c||x.all);
  // tampilkan satu kemunculan mulai dari bab c, urutan ke-n; done = jumlah bab yang sudah dilewati
- const step=async(q,c,n,done)=>{O.innerHTML='<div class="li">Mencari...</div>';
-  for(;done<=B.spine.length;c=(c+1)%B.spine.length,n=0,done++){if(!await has(c,q.f))continue;const t=await body(c),h=hits(t,q.f);if(n>=h.length||(done===B.spine.length&&c!==q.start))continue;
-   const i=h[n],a=esc(t.slice(Math.max(0,i-70),i)),w=esc(t.slice(i,i+q.f.length)),z=esc(t.slice(i+q.f.length,i+q.f.length+70));
-   O.innerHTML=`<div class="g-c"><small style="color:var(--mut)">${esc(tocOf(c))} · ke-${n+1} dari ${h.length} di bab ini</small><br>…${a}<mark>${w}</mark>${z}…</div><div class="g-b"><button class="btn" id="g_y">Ganti ini</button><button class="btn alt" id="g_s">Lewati</button></div>`;O.scrollIntoView({block:'nearest'});
-   $('g_s').onclick=()=>step(q,c,n+1,done);
-   $('g_y').onclick=async()=>{$('g_y').disabled=true;await save({f:q.f,r:q.r,all:false,c,n,d:Date.now(),s:t.slice(Math.max(0,i-25),i+q.f.length+25)});toast('1 kata diganti');step(q,c,n+hits(q.r,q.f).length,done)};return}
-  O.innerHTML='<div class="li">Tidak ada lagi yang cocok.</div>'};
- $('g_1').onclick=()=>{const q=input();if(q){q.start=ci;step(q,ci,0,0)}};
- $('g_a').onclick=async()=>{const q=input();if(!q)return;O.innerHTML='<div class="li">Menghitung...</div>';let total=0;for(let c=0;c<B.spine.length;c++)if(await has(c,q.f))total+=hits(await body(c),q.f).length;
-  if(!total){O.innerHTML='<div class="li">Tidak ada yang cocok.</div>';return}
-  O.innerHTML=`<div class="g-c">Ganti <b>${total}</b> kata di seluruh buku?</div><div class="g-b"><button class="btn" id="g_y">Ya, ganti semua</button><button class="btn alt" id="g_s">Batal</button></div>`;O.scrollIntoView({block:'nearest'});
-  $('g_s').onclick=()=>O.innerHTML='';$('g_y').onclick=async()=>{await save({f:q.f,r:q.r,all:true,c:ci,d:Date.now()});O.innerHTML='';toast(total+' kata diganti')}};
+ const step=async(c,n,done)=>{const me=q;act(false);O.innerHTML='<div class="g-c">Mencari...</div>';
+  for(;done<=B.spine.length;c=(c+1)%B.spine.length,n=0,done++){if(!await has(c,me.f))continue;const t=await body(c),h=hits(t,me.f);if(me!==q||!O.isConnected)return;if(n>=h.length||(done===B.spine.length&&c!==me.start))continue;
+   O.innerHTML=`<div class="g-c"><small style="color:var(--mut)">${esc(tocOf(c))} · ke-${n+1} dari ${h.length} di bab ini</small><br>${snip(t,h[n],me.f)}</div>`;act(true);
+   $('g_s').onclick=()=>step(c,n+1,done);
+   $('g_y').onclick=async()=>{act(false);const r=$('g_r').value,i=h[n];document.activeElement.blur();await save({f:me.f,r,all:false,c,n,d:Date.now(),s:t.slice(Math.max(0,i-25),i+me.f.length+25)});toast('1 kata diganti');step(c,n+hits(r,me.f).length,done)};return}
+  O.innerHTML='<div class="g-c">Tidak ada lagi yang cocok.</div>'};
+ const snip=(t,i,f)=>`…${esc(t.slice(Math.max(0,i-50),i))}<mark>${esc(t.slice(i,i+f.length))}</mark>${esc(t.slice(i+f.length,i+f.length+50))}…`;
+ const one=()=>{tab(false);step(q.start,0,0)};
+ const all=async()=>{const me=q;tab(true);O.innerHTML='<div class="g-c">Menghitung...</div>';let total=0;const rows=[];
+  for(let c=0;c<B.spine.length;c++){if(!await has(c,me.f))continue;const t=await body(c);for(const i of hits(t,me.f)){total++;if(rows.length<300)rows.push(`<div class="g-r">${snip(t,i,me.f)} <small style="color:var(--mut)">(${esc(tocOf(c))})</small></div>`)}}
+  if(me!==q||!O.isConnected||$('g_act').style.display!=='none')return;
+  if(!total){O.innerHTML='<div class="g-c">Tidak ada yang cocok.</div>';return}
+  O.innerHTML=`<div class="g-c"><b>Ada ${total} kata di seluruh buku</b><div class="g-b"><button class="btn" id="g_all">Ganti semua ${total} kata</button></div>${rows.join('')}${total>rows.length?`<div class="g-r">…dan ${total-rows.length} lainnya</div>`:''}</div>`;
+  $('g_all').onclick=async()=>{$('g_all').disabled=true;document.activeElement.blur();await save({f:me.f,r:$('g_r').value,all:true,c:ci,d:Date.now()});O.innerHTML=`<div class="g-c">${total} kata sudah diganti.</div>`}};
+ const enable=on=>{for(const i of ['g_i','g_n','g_1','g_a'])$(i).disabled=!on;if(on){pick(copy);$('g_i').classList.toggle('alt',copy)}else{for(const i of ['g_i','g_n','g_1','g_a'])$(i).classList.add('alt');act(false);$('g_act').style.display='flex'}};
+ $('g_c').onclick=()=>{const f=$('g_f').value;document.activeElement.blur();if(!f)return toast('Isi kata yang dicari');q={f,start:ci};enable(true);one()};
+ $('g_f').oninput=()=>{q=null;enable(false);O.innerHTML='<div class="g-c" style="color:var(--mut)">Tekan Cari untuk melihat hasil.</div>'};
+ $('g_f').onkeydown=e=>{if(e.key==='Enter')$('g_c').click()};
+ $('g_1').onclick=one;$('g_a').onclick=all;
  log()}
 async function jump(i,q,n){stopT();await load(i);await wait();const root=C.querySelector(`section[data-ci="${i}"]`)||C,w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let t='',e;
  while(e=w.nextNode())for(let k=0;k<e.nodeValue.length;k++){const c=/\s/.test(e.nodeValue[k])?' ':e.nodeValue[k];if(c===' '&&t.endsWith(' '))continue;t+=c;map.push([e,k])}
