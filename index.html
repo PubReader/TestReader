@@ -96,6 +96,12 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 .px button{padding:6px 0;color:var(--acc);font-weight:600}
 #tp,#bt{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 @media (orientation:landscape){#pn{top:8px!important;bottom:auto!important;max-height:calc(100% - 16px)}#sh>div{max-height:94%}}
+#rd{isolation:isolate}.mk{z-index:-1;opacity:1}
+#sh.fs>div{height:100%;max-height:100%;max-width:none;border-radius:0;padding-top:0;padding-bottom:65vh}
+.sh-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:var(--pn);padding:10px 0;font-weight:600;font-size:17px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.more::after{content:'Geser untuk lainnya \25BE';display:block;position:sticky;bottom:-18px;height:44px;margin-top:-44px;line-height:56px;text-align:center;font-size:12px;font-weight:600;color:var(--acc);background:linear-gradient(transparent,var(--pn) 70%);pointer-events:none}
+#pn.more::after{bottom:-14px}
+#pn.kb{top:8px!important;bottom:auto!important;max-height:calc(100% - 16px);padding-bottom:60vh}
 </style></head><body>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -170,7 +176,7 @@ function draw(){
  $('grid').innerHTML=shown.length?shown.map(b=>`<div class="bk" data-id="${esc(b.id)}"><div class="cv" style="background-color:${hue(b.title)};${b.cover?`background-image:url(${b.cover})`:''}">${b.cover?'':esc(b.title)}</div><div class="t" title="${esc(b.title)}">${esc(b.title)}</div><div class="m"><span>Read ${pgOf(b.id)}%</span><button data-m="${esc(b.id)}" aria-label="Opsi">&#8942;</button></div></div>`).join(''):`<div class="empty">${books.length?'Tidak ada buku di sini.':'Pustaka masih kosong.'}<br><button class="btn" id="add2">Tambah buku EPUB</button></div>`;
  const a2=$('add2');if(a2)a2.onclick=()=>$('fi').click();
 }
-const sheet=h=>{$('shc').innerHTML=h;$('sh').classList.toggle('rd',$('rdr').style.display==='block');$('sh').style.display='flex'};const shut=()=>$('sh').style.display='none';
+const sheet=h=>{$('sh').classList.remove('fs');$('shc').innerHTML=h;$('sh').classList.toggle('rd',$('rdr').style.display==='block');$('sh').style.display='flex'};const shut=()=>$('sh').style.display='none';
 $('sh').onclick=e=>{if(e.target.id==='sh')shut()};
 $('add').onclick=()=>$('fi').click();$('fi').onchange=e=>{importFiles([...e.target.files]);e.target.value=''};$('q').oninput=draw;
 $('tabs').onclick=e=>{const b=e.target.closest('.tb');if(!b)return;if(b.dataset.c==='+')return catSheet();cat=b.dataset.c;draw()};
@@ -244,7 +250,7 @@ window.onpopstate=()=>{const rv=R.style.display==='block',shOpen=$('sh').style.d
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{pan===b.dataset.p?closeP():openP(b.dataset.p)});
 function openP(k){pan=k;const p=$('pn');p.style.display='block';R.classList.add('po');imm();if(tm&&!menu){p.style.top='auto';p.style.bottom='calc(12px + env(safe-area-inset-bottom,0px))'}else{p.style.bottom='auto';p.style.top=(document.getElementById('tp').offsetHeight+6)+'px'}
  if(k==='toc'){p.innerHTML=B.toc.map((x,j)=>`<div class="li ${x.t===tocT()?'on':''}" data-i="${x.i}">${esc(x.t)}</div>`).join('');p.onclick=e=>{const l=e.target.closest('[data-i]');if(l){stopT();load(+l.dataset.i);S.scrollTop=0;setMenu(false)}};const o=p.querySelector('.on');o&&setTimeout(()=>o.scrollIntoView({block:'center'}),30)}
- if(k==='search'){p.innerHTML='<input class="sh-in" id="sq" placeholder="Cari di buku ini" style="margin:0"><div id="sr"></div>';p.onclick=null;const sq=$('sq');sq.focus();sq.onkeydown=async e=>{if(e.key!=='Enter')return;const q=sq.value.trim().toLowerCase();if(!q)return;$('sr').innerHTML='<div class="li">Mencari...</div>';const r=await find(q);$('sr').innerHTML=r.length?r.map((x,j)=>`<div class="li" data-r="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'<div class="li">Tidak ditemukan.</div>';$('sr').onclick=e=>{const l=e.target.closest('[data-r]');if(l){stopT();load(r[+l.dataset.r].i,0,q);setMenu(false)}}}}
+ if(k==='search'){p.innerHTML='<input class="sh-in" id="sq" placeholder="Cari di buku ini" style="margin:0"><div id="sr"></div>';p.onclick=null;const sq=$('sq');sq.focus();sq.onkeydown=async e=>{if(e.key!=='Enter')return;const q=sq.value.trim().toLowerCase();if(!q)return;$('sr').innerHTML='<div class="li">Mencari...</div>';const r=await find(q);$('sr').innerHTML=r.length?r.map((x,j)=>`<div class="li" data-r="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'<div class="li">Tidak ditemukan.</div>';$('sr').onclick=e=>{const l=e.target.closest('[data-r]');if(l){const x=r[+l.dataset.r];setMenu(false);jump(x.i,q,x.n)}}}}
  if(k==='tts'){nv.length||loadVoices().then(()=>pan==='tts'&&ttsPanel(pv));ttsPanel('main')}
  if(k==='set'){const sw=(a,l)=>`<div class="row" data-cp="${a}"><span>${l}</span><span class="sw" style="background:${esc(cfg[a])}"></span></div>`;
   p.innerHTML=`<div class="lb">Tema</div>${sg('rt',[['Putih','putih'],['Sepia','sepia'],['Gelap','dark'],['Senja','senja'],['Kustom','custom']],cfg.rt)}${cfg.rt==='custom'?sw('cb','Warna latar')+sw('cf','Warna teks')+sw('ch','Warna sorotan TTS'):''}<div class="lb">Font</div>${sg('ff',[['Serif','Georgia,serif'],['Sans','system-ui,sans-serif']],cfg.ff)}<div class="lb">Ukuran teks <b>${cfg.fs}</b></div>${sg('fs',[['A-',cfg.fs-1],['A+',cfg.fs+1]],'')}<div class="lb">Spasi baris <b>${cfg.lh}</b></div>${sg('lh',[['-',+(cfg.lh-.1).toFixed(1)],['+',+(cfg.lh+.1).toFixed(1)]],'')}<div class="lb">Mode baca</div>${sg('rm',[['Semua bab','all'],['Per bab','chapter'],['Per layar ↕','vpage'],['Per layar ↔','hpage']],mode())}<div style="color:var(--mut);font-size:12px;line-height:1.4;margin-top:6px">Semua bab: gulir terus tanpa tombol. Per bab: ada tombol Sebelumnya/Berikutnya. Per layar: ketuk atau geser untuk pindah halaman.</div><div class="lb">Layar penuh</div>${sg('full',[['Mati',false],['Nyala',true]],cfg.full)}`;
@@ -252,8 +258,8 @@ function openP(k){pan=k;const p=$('pn');p.style.display='block';R.classList.add(
    if(a==='full'){cfg.full?R.requestFullscreen&&R.requestFullscreen().catch(()=>{}):document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}if(a==='rm'){stopT();applyCfg();load(ci,f0)}else{applyCfg();if(a==='fs'||a==='lh'||a==='ff')setTimeout(()=>goFrac(f0),60)}openP('set')}}
 }
 const tocOf=i=>{let t='';B.toc.forEach(x=>{if(x.i<=i)t=x.t});return t};
-async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await zfile(B.zip,B.spine[i]).async('string'),'text/html');tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
-async function find(q){const o=[];for(let i=0;i<B.spine.length&&o.length<60;i++){const t=await txt(i),l=t.toLowerCase();let k=l.indexOf(q),n=0;while(k>=0&&n<3&&o.length<60){o.push({i,s:t.slice(Math.max(0,k-30),k+70)});k=l.indexOf(q,k+q.length);n++}}return o}
+async function txt(i){if(!tc[i]){const d=new DOMParser().parseFromString(await zfile(B.zip,B.spine[i]).async('string'),'text/html');for(const x of reps())if(x.all||x.c===i)repl(d.body,x.f,x.r,!x.all);tc[i]=d.body.textContent.replace(/\s+/g,' ')}return tc[i]}
+async function find(q){const o=[];for(let i=0;i<B.spine.length&&o.length<200;i++){const t=await txt(i),l=t.toLowerCase();let k=l.indexOf(q),n=0;while(k>=0&&o.length<200){o.push({i,n,s:t.slice(Math.max(0,k-30),k+70)});k=l.indexOf(q,k+q.length);n++}}return o}
 // rotasi
 const rots=[['Potret','portrait-primary',0],['Lanskap','landscape-primary',90],['Potret terbalik','portrait-secondary',180],['Lanskap terbalik','landscape-secondary',270]];
 $('rots').innerHTML=rots.map((r,i)=>`<button class="rt" data-o="${i}"><svg viewBox="0 0 24 24" style="transform:rotate(${r[2]}deg)"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 18h4"/></svg>${r[0]}</button>`).join('');
@@ -427,12 +433,12 @@ const applyRules=t=>rules.reduce((a,x)=>runRule(x,a),t);
 function say(t){if(!t.trim())return;stopT();const my=++tok;tOn=true;tIcon();utter(chunk(t),my).then(()=>{if(my===tok){tOn=false;tIcon()}})}
 const spk='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 010 8"/></svg>';
 function rulesSheet(){
- sheet('<div style="font-weight:600;margin-bottom:10px">Edit ucapan</div>'+(rules.length?rules.map((x,i)=>`<div class="row" data-e="${i}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t||x.p)} &rarr; ${esc(x.r)}</span><span style="color:var(--mut);padding-left:10px">Ubah</span></div>`).join(''):'<div class="li" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>')+'<button class="btn" id="ra" style="width:100%;margin-top:12px">Tambah aturan</button>');
+ fsheet('Edit ucapan',shut,(rules.length?rules.map((x,i)=>`<div class="row" data-e="${i}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.t||x.p)} &rarr; ${esc(x.r)}</span><span style="color:var(--mut);padding-left:10px">Ubah</span></div>`).join(''):'<div class="li" style="color:var(--mut)">Belum ada aturan. Contoh: ganti "dr." menjadi "dokter", atau ejaan nama tokoh agar dibaca benar.</div>')+'<button class="btn" id="ra" style="width:100%;margin-top:12px">Tambah aturan</button>');
  $('ra').onclick=()=>ruleForm(-1);$('shc').querySelectorAll('[data-e]').forEach(r=>r.onclick=()=>ruleForm(+r.dataset.e));
 }
 function ruleForm(i){
  const x=i>=0?rules[i]:{t:'',k:'i',p:'',r:''},bl=blocks(),sm=(bl[Math.max(0,tI)]||bl[0]||{textContent:''}).textContent.replace(/\s+/g,' ').trim();
- sheet(`<div class="lb">Judul (opsional)</div><input class="sh-in" id="f_t" value="${esc(x.t)}">
+ fsheet('Aturan ucapan',rulesSheet,`<div class="lb">Judul (opsional)</div><input class="sh-in" id="f_t" value="${esc(x.t)}">
  <div class="lb">Jenis</div><select id="f_k" style="margin-bottom:10px"><option value="i">Tidak Peka Huruf Besar/Kecil</option><option value="c">Peka Huruf Besar/Kecil</option><option value="re">Ekspresi Reguler</option></select>
  <div class="lb">Pola</div><input class="sh-in" id="f_p" value="${esc(x.p)}" autocapitalize="off">
  <div class="lb">Ganti</div><div style="display:flex;gap:8px"><input class="sh-in" id="f_r" value="${esc(x.r)}" autocapitalize="off"><button class="ib" id="f_s" style="background:var(--card);flex:none" aria-label="Dengarkan">${spk}</button></div>
@@ -453,16 +459,34 @@ function ruleForm(i){
 const reps=()=>ls.get('rep:'+bid,[]);
 function repl(root,f,r,one){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let s='',n;while(n=w.nextNode()){for(let k=0;k<n.nodeValue.length;k++)map.push([n,k]);s+=n.nodeValue}
  const re=new RegExp(rxe(f),'gi'),hit=[];let m;while(m=re.exec(s)){hit.push(m.index);if(one)break}
- for(const i of hit.reverse()){const g=new Range(),a=map[i],b=map[i+f.length-1];g.setStart(a[0],a[1]);g.setEnd(b[0],b[1]+1);g.deleteContents();g.insertNode(document.createTextNode(r))}return hit.length}
+ for(const i of hit.reverse()){const [a,x]=map[i],[z,y]=map[i+f.length-1];
+  if(a===z)a.nodeValue=a.nodeValue.slice(0,x)+r+a.nodeValue.slice(y+1);
+  else{z.nodeValue=z.nodeValue.slice(y+1);for(let k=i+1;k<i+f.length-1;k++)if(map[k][0]!==a&&map[k][0]!==z)map[k][0].nodeValue='';a.nodeValue=a.nodeValue.slice(0,x)+r}}
+ return hit.length}
 const rawBody=chBody;chBody=async i=>{const d=document.createElement('template');d.innerHTML=await rawBody(i);for(const x of reps())if(x.all||x.c===i)repl(d.content,x.f,x.r,!x.all);return d.innerHTML};
-async function redraw(){const f=frac();stopT();await load(ci,f)}
-function repSheet(){const l=reps();sheet(`<div style="font-weight:600;margin-bottom:10px">Ganti teks</div><input class="sh-in" id="g_f" placeholder="Cari, mis. *geser baut*" autocapitalize="off"><input class="sh-in" id="g_r" placeholder="Ganti dengan" autocapitalize="off"><div style="display:flex;gap:8px;margin-bottom:8px">${[['g_s','Cari'],['g_1','Ganti'],['g_a','Ganti semua']].map(x=>`<button class="btn" id="${x[0]}" style="flex:1;margin:0;padding:12px 4px">${x[1]}</button>`).join('')}</div><div id="g_o"></div>`+l.map((x,i)=>`<div class="row"><span>${esc(x.f)} &rarr; ${esc(x.r)} <small>(${x.all?'semua':'satu'})</small></span><button data-x="${i}" style="color:#c0392b">Hapus</button></div>`).join(''));
- const add=async all=>{const f=$('g_f').value,r=$('g_r').value;if(!f)return toast('Isi teks yang dicari');if(!all){const d=document.createElement('template');d.innerHTML=await chBody(ci);if(!repl(d.content,f,r,true))return toast('Tidak ada di bab ini')}ls.set('rep:'+bid,[...reps(),{f,r,all,c:ci}]);await redraw();repSheet();toast('Teks diganti')};
+async function redraw(){tc={};const f=frac();stopT();await load(ci,f)}
+function fsheet(title,back,html){sheet(`<div class="sh-h"><button class="ib" id="sb" aria-label="Kembali">&larr;</button>${title}</div>`+html);$('sh').classList.add('fs');$('shc').scrollTop=0;$('sb').onclick=back}
+function repSheet(){const l=reps();fsheet('Ganti teks',shut,`<div class="lb">Cari</div><input class="sh-in" id="g_f" placeholder="mis. *geser baut*" autocapitalize="off"><div class="lb">Ganti dengan</div><input class="sh-in" id="g_r" autocapitalize="off"><div style="display:flex;gap:8px;margin-bottom:8px">${[['g_s','Cari'],['g_1','Ganti'],['g_a','Ganti semua']].map(x=>`<button class="btn" id="${x[0]}" style="flex:1;margin:0;padding:12px 4px">${x[1]}</button>`).join('')}</div><div id="g_o"></div><div class="lb">Riwayat edit</div>`+(l.length?l.map((x,i)=>`<div class="row"><span>${esc(x.f)} &rarr; ${esc(x.r)}<small style="display:block;color:var(--mut)">${x.all?'Semua':'Satu kata'}${x.d?' · '+new Date(x.d).toLocaleString('id-ID'):''}</small></span><button data-x="${i}" style="color:var(--acc);font-weight:600">Kembalikan</button></div>`).reverse().join(''):'<div class="li">Belum ada edit.</div>'));
+ const add=async all=>{const f=$('g_f').value,r=$('g_r').value;if(!f)return toast('Isi teks yang dicari');if(!all){const d=document.createElement('template');d.innerHTML=await chBody(ci);if(!repl(d.content,f,r,true))return toast('Tidak ada di bab ini')}
+  const x={f,r,all,c:ci,d:Date.now()};document.activeElement.blur();$('g_o').innerHTML='<div class="lb">Simpan hasil edit ke mana? File EPUB asli tetap aman.</div><button class="btn" id="g_i" style="width:100%;margin:0 0 8px">Terapkan di buku ini</button><button class="btn" id="g_n" style="width:100%;margin:0">Buat buku baru (salinan)</button>';$('g_o').scrollIntoView({block:'center'});
+  $('g_i').onclick=async()=>{ls.set('rep:'+bid,[...reps(),x]);await redraw();repSheet();toast('Teks diganti')};
+  $('g_n').onclick=async()=>{const id=bid+'|'+x.d,m={...B.meta,id,title:B.meta.title+' (edit)'};await db('f','readonly',s=>s.get(bid)).then(v=>db('f','readwrite',s=>s.put(v,id)));await db('m','readwrite',s=>s.put(m));books.push(m);ls.set('rep:'+id,[...reps(),x]);ls.set('p:'+id,ls.get('p:'+bid,{c:ci,s:0}));draw();repSheet();toast('Buku baru ada di pustaka')}};
  $('g_1').onclick=()=>add(false);$('g_a').onclick=()=>add(true);
- $('g_s').onclick=async()=>{const q=$('g_f').value.toLowerCase();if(!q)return;$('g_o').textContent='Mencari...';const res=await find(q);$('g_o').innerHTML=res.length?res.map((x,j)=>`<div class="li" data-j="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'Tidak ditemukan.';$('g_o').querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{shut();closeP();stopT();load(res[+e.dataset.j].i,0,q)})};
- $('shc').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{const v=reps();v.splice(+e.dataset.x,1);ls.set('rep:'+bid,v);await redraw();repSheet()})}
+ $('g_s').onclick=async()=>{const q=$('g_f').value.toLowerCase();if(!q)return;document.activeElement.blur();$('g_o').textContent='Mencari...';const res=await find(q);$('g_o').innerHTML=res.length?res.map((x,j)=>`<div class="li" data-j="${j}"><small>${esc(tocOf(x.i))}</small>${esc(x.s)}</div>`).join(''):'Tidak ditemukan.';$('g_o').querySelectorAll('[data-j]').forEach(e=>e.onclick=()=>{shut();const x=res[+e.dataset.j];setMenu(false);jump(x.i,q,x.n)})};
+ $('shc').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{const v=reps();v.splice(+e.dataset.x,1);ls.set('rep:'+bid,v);await redraw();repSheet();toast('Edit dibatalkan')})}
+async function jump(i,q,n){stopT();await load(i);await wait();const root=C.querySelector(`section[data-ci="${i}"]`)||C,w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),map=[];let t='',e;
+ while(e=w.nextNode())for(let k=0;k<e.nodeValue.length;k++){const c=/\s/.test(e.nodeValue[k])?' ':e.nodeValue[k];if(c===' '&&t.endsWith(' '))continue;t+=c;map.push([e,k])}
+ const low=t.toLowerCase();let k=low.indexOf(q);while(n--&&k>=0)k=low.indexOf(q,k+q.length);if(k<0)return;
+ const g=new Range(),a=map[k],b=map[k+q.length-1];g.setStart(a[0],a[1]);g.setEnd(b[0],b[1]+1);const r=g.getBoundingClientRect();
+ if(mode()==='hpage')follow(r);else S.scrollTop+=r.top-innerHeight*.4;
+ setTimeout(()=>{const o=S.getBoundingClientRect();for(const z of g.getClientRects()){const d=document.createElement('div');d.className='mk';d.style.cssText=`left:${z.left-o.left+S.scrollLeft}px;top:${z.top-o.top+S.scrollTop}px;width:${z.width}px;height:${z.height}px`;S.append(d)}},400)}
+// tanda bisa digulir & kolom isian tidak tertutup keyboard
+setInterval(()=>{for(const e of [$('pn'),$('shc'),...document.querySelectorAll('.dlc')])e.classList.toggle('more',e.scrollHeight-e.scrollTop-e.clientHeight>(e.classList.contains('more')?4:8)&&!e.contains(document.activeElement&&document.activeElement.matches('input,textarea')?document.activeElement:null))},300);
+document.addEventListener('focusin',e=>{const t=e.target;if(!t.matches('input:not([type=range]):not([type=file]),textarea'))return;const box=t.closest('#pn,#shc');if(!box)return;if(box.id==='pn')box.classList.add('kb');else $('sh').classList.add('fs');
+ setTimeout(()=>{box.scrollTop+=t.getBoundingClientRect().top-box.getBoundingClientRect().top-90},350)});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!$('pn').contains(document.activeElement))$('pn').classList.remove('kb')},300));
 new MutationObserver(()=>{const p=$('pn');if(!pan||p.querySelector('.px'))return;const h=document.createElement('div');h.className='px';h.innerHTML='<button>&larr; Kembali ke bacaan</button>';h.firstChild.onclick=e=>{e.stopPropagation();closeP();setMenu(false)};p.prepend(h);
- if(pan==='set'){const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Ganti teks';b.onclick=e=>{e.stopPropagation();repSheet()};p.append(b)}}).observe($('pn'),{childList:true});
+ if(pan==='set'){const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Ganti teks';b.onclick=e=>{e.stopPropagation();repSheet()};const t=document.createElement('div');t.className='lb';t.textContent='Ganti teks';p.append(t,b);b.style.marginTop='0'}}).observe($('pn'),{childList:true});
 window.addEventListener('resize',()=>setTimeout(()=>{if(cur&&cur.el.isConnected&&S.querySelector('.mk'))mark(tS)},250));
 // init
 loadVoices();
