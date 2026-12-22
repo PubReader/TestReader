@@ -205,14 +205,14 @@ async function parse(zip){
  return{zip,spine,toc,title:g('dc:title'),author:g('dc:creator'),cover:ci&&ci.h}
 }
 const genT=t=>/^(bab|chapter|chap|bagian|part)?\s*\d+\s*[:.\-]?$/i.test(String(t).trim());
-async function refineToc(Bk){const key='toc2:'+bid,c=ls.get(key,null);
+async function refineToc(Bk){const key='toc3:'+bid,c=ls.get(key,null);
  if(c&&c.n===Bk.toc.length){Bk.toc.forEach((x,k)=>{if(c.t[k])x.t=c.t[k]});return}
  let ch=false;
  for(const x of Bk.toc){if(Bk!==B)return;if(!genT(x.t))continue;const f=zfile(Bk.zip,Bk.spine[x.i]);if(!f)continue;
   try{const raw=await f.async('string'),m=/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i.exec(raw)||/<title[^>]*>([\s\S]*?)<\/title>/i.exec(raw);
    const h=m?m[1].replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim():'';
    if(!h||h.length>120||h.toLowerCase()===x.t.toLowerCase())continue;
-   x.t=h.toLowerCase().includes(x.t.toLowerCase())?h:x.t+' '+h;ch=true}catch(e){}}
+   x.t=h;ch=true}catch(e){}}
  if(ch){ls.set(key,{n:Bk.toc.length,t:Bk.toc.map(x=>x.t)});if(Bk===B&&pan==='toc')openP('toc')}}
 async function mkCover(zip,h){if(!h||!zfile(zip,h))return'';try{const bl=await zfile(zip,h).async('blob'),u=URL.createObjectURL(bl),im=new Image();await new Promise((o,n)=>{im.onload=o;im.onerror=n;im.src=u});const w=220,hh=Math.round(w*im.height/im.width),cv=document.createElement('canvas');cv.width=w;cv.height=hh;cv.getContext('2d').drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);return cv.toDataURL('image/jpeg',.8)}catch(e){return''}}
 async function importFiles(fl){
