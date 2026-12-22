@@ -19,7 +19,7 @@ jobs:
       - name: Siapkan proyek
         run: |
           npm init -y
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor-community/text-to-speech@6 jszip --legacy-peer-deps
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor/app@7 @capacitor-community/text-to-speech@6 jszip --legacy-peer-deps
           mkdir www
           cp index.html www/index.html
           cp node_modules/jszip/dist/jszip.min.js www/
@@ -28,6 +28,16 @@ jobs:
           npx cap add android
           npx cap sync android
           sed -i 's|<application|<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries><application|' android/app/src/main/AndroidManifest.xml
+          cat > /tmp/fixman.js <<'FIXJS'
+          const fs=require('fs'),f='android/app/src/main/AndroidManifest.xml';let m=fs.readFileSync(f,'utf8');
+          const d='<data android:scheme="content"/><data android:scheme="file"/>';
+          const c='<action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>';
+          const add='<intent-filter>'+c+d+'<data android:mimeType="application/epub+zip"/></intent-filter>'
+                  +'<intent-filter>'+c+d+'<data android:mimeType="application/octet-stream"/><data android:pathPattern=".*\\\\.epub"/></intent-filter>'
+                  +'<intent-filter>'+c+d+'<data android:mimeType="*/*"/><data android:pathPattern=".*\\\\.epub"/></intent-filter>';
+          m=m.replace('</activity>',add+'</activity>');fs.writeFileSync(f,m);
+          FIXJS
+          node /tmp/fixman.js
       - name: Pasang ikon
         run: |
           if [ -f icon.png ]; then
