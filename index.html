@@ -174,6 +174,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('epubdb',1);r.onupgradeneeded=()=>{r.result.createObjectStore('m',{keyPath:'id'});r.onupgradeneeded=null;r.result.createObjectStore('f')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(st,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(st,mode),rq=fn(t.objectStore(st));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=()=>no(t.error)})};
 let books=[],cats=ls.get('cats',['Horor','SoL','Drama']),cat='Semua',cfg=Object.assign({rt:'putih',ff:'Georgia,serif',fs:19,lh:1.7,rm:'chapter',wsp:0,psp:.9,bst:'dash',bsn:'m',full:false,voice:'',rate:1,tmr:0,tmk:'',bg:false,cb:'#20262e',cf:'#d8dee9',ch:'#5c6a3a'},ls.get('cfg',{}));
+cfg.tmr=0;cfg.tmk='';
 const zfile=(z,p)=>{let f=z.file(p);if(f)return f;try{f=z.file(encodeURI(p));if(f)return f}catch(e){}const m=z.file(new RegExp('^'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$','i'));return m&&m[0]||null};
 const rs=(b,r)=>decodeURIComponent(new URL(r,'http://x/'+b).pathname.slice(1));
 const pgOf=id=>{const p=ls.get('p:'+id,null);return p&&p.n?Math.min(100,Math.round(100*(p.c+p.s)/p.n)):0};
@@ -190,14 +191,29 @@ async function parse(zip){
  const cm=[...opf.getElementsByTagName('meta')].find(m=>m.getAttribute('name')=='cover');
  const ci=Object.values(man).find(i=>i.p.includes('cover-image'))||(cm&&man[cm.getAttribute('content')]);
  let toc=[];
- try{const nv=Object.values(man).find(i=>i.p.split(' ').includes('nav')),nc=Object.values(man).find(i=>i.h.endsWith('.ncx'));
-  if(nv){const d=new DOMParser().parseFromString(await rd(nv.h),'text/html'),n=[...d.querySelectorAll('nav')].find(x=>(x.getAttribute('epub:type')||'').includes('toc'))||d.querySelector('nav');
-   n&&n.querySelectorAll('a').forEach(a=>toc.push({t:a.textContent.trim(),i:spine.indexOf(rs(nv.h,a.getAttribute('href')||''))}))}
-  else if(nc){px(await rd(nc.h)).querySelectorAll('navPoint').forEach(p=>{const c=p.querySelector('content'),l=p.querySelector('text');c&&toc.push({t:l?l.textContent.trim():'',i:spine.indexOf(rs(nc.h,c.getAttribute('src')))})})}
+ try{const sp=opf.querySelector('spine'),ncid=sp&&sp.getAttribute('toc'),
+  nvI=Object.values(man).find(i=>i.p.split(' ').includes('nav')),
+  ncI=(ncid&&man[ncid])||Object.values(man).find(i=>i.h.toLowerCase().endsWith('.ncx'));
+  const A=[],N=[];
+  if(ncI){try{px(await rd(ncI.h)).querySelectorAll('navPoint').forEach(p=>{const c=p.querySelector('content'),l=p.querySelector('text');c&&A.push({t:l?l.textContent.replace(/\s+/g,' ').trim():'',i:spine.indexOf(rs(ncI.h,c.getAttribute('src')||''))})})}catch(e){}}
+  if(nvI){try{const d=new DOMParser().parseFromString(await rd(nvI.h),'text/html'),n=[...d.querySelectorAll('nav')].find(x=>(x.getAttribute('epub:type')||'').includes('toc'))||d.querySelector('nav');
+   n&&n.querySelectorAll('a').forEach(a=>N.push({t:a.textContent.replace(/\s+/g,' ').trim(),i:spine.indexOf(rs(nvI.h,a.getAttribute('href')||''))}))}catch(e){}}
+  const ok=x=>x.filter(y=>y.i>=0&&y.t);
+  toc=ok(A).length>=ok(N).length?ok(A):ok(N);toc.sort((x,y)=>x.i-y.i)
  }catch(e){}
  toc=toc.filter(x=>x.i>=0&&x.t);if(!toc.length)toc=spine.map((_,i)=>({t:'Bagian '+(i+1),i}));
  return{zip,spine,toc,title:g('dc:title'),author:g('dc:creator'),cover:ci&&ci.h}
 }
+const genT=t=>/^(bab|chapter|chap|bagian|part)?\s*\d+\s*[:.\-]?$/i.test(String(t).trim());
+async function refineToc(Bk){const key='toc2:'+bid,c=ls.get(key,null);
+ if(c&&c.n===Bk.toc.length){Bk.toc.forEach((x,k)=>{if(c.t[k])x.t=c.t[k]});return}
+ let ch=false;
+ for(const x of Bk.toc){if(Bk!==B)return;if(!genT(x.t))continue;const f=zfile(Bk.zip,Bk.spine[x.i]);if(!f)continue;
+  try{const raw=await f.async('string'),m=/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i.exec(raw)||/<title[^>]*>([\s\S]*?)<\/title>/i.exec(raw);
+   const h=m?m[1].replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim():'';
+   if(!h||h.length>120||h.toLowerCase()===x.t.toLowerCase())continue;
+   x.t=h.toLowerCase().includes(x.t.toLowerCase())?h:x.t+' '+h;ch=true}catch(e){}}
+ if(ch){ls.set(key,{n:Bk.toc.length,t:Bk.toc.map(x=>x.t)});if(Bk===B&&pan==='toc')openP('toc')}}
 async function mkCover(zip,h){if(!h||!zfile(zip,h))return'';try{const bl=await zfile(zip,h).async('blob'),u=URL.createObjectURL(bl),im=new Image();await new Promise((o,n)=>{im.onload=o;im.onerror=n;im.src=u});const w=220,hh=Math.round(w*im.height/im.width),cv=document.createElement('canvas');cv.width=w;cv.height=hh;cv.getContext('2d').drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);return cv.toDataURL('image/jpeg',.8)}catch(e){return''}}
 async function importFiles(fl){
  for(const f of fl){try{const id=f.name+'|'+f.size;if(books.find(b=>b.id===id))continue;
@@ -229,7 +245,7 @@ const S=$('rd'),C=$('c'),R=$('rdr');
 function applyCfg(){const cu=cfg.rt==='custom';[R,$('sh')].forEach(e=>{e.dataset.rt=cfg.rt;['--rb','--rf','--hl'].forEach((p,i)=>{if(cu)e.style.setProperty(p,[cfg.cb,cfg.cf,cfg.ch][i]);else e.style.removeProperty(p)});e.style.colorScheme=(cfg.rt==='dark'||cfg.rt==='senja'||(cu&&lum(cfg.cb)<.5))?'dark':'light'});R.classList.toggle('full',cfg.full);if(R.style.display==='block')imm();C.style.setProperty('--fs',cfg.fs+'px');C.style.setProperty('--lh',cfg.lh);C.style.setProperty('--wsp',cfg.wsp);C.style.setProperty('--psp',cfg.psp);C.dataset.bs=cfg.bst;C.style.setProperty('--ff',cfg.ff);ls.set('cfg',cfg)}
 async function openBook(id){
  const f=await db('f','readonly',s=>s.get(id));if(!f)return;
- B=await parse(await JSZip.loadAsync(f));bid=id;tc={};B.meta=books.find(b=>b.id===id);
+ B=await parse(await JSZip.loadAsync(f));bid=id;tc={};B.meta=books.find(b=>b.id===id);refineToc(B);
  R.style.display='block';history.pushState({r:1},'');applyCfg();setMenu(false);$('tt').textContent=$('hdt').textContent=B.meta.title;
  const p=ls.get('p:'+id,{c:0,s:0});let c0=Math.min(p.c,B.spine.length-1);if(c0===0&&!p.s&&B.toc[0])c0=B.toc[0].i;await load(c0,p.s);const t=ls.get('tp:'+id,null);if(t){await wait();t.c===c0?goLast(t,false):ask(t)}
 }
@@ -295,7 +311,12 @@ async function find(q){const o=[];for(let i=0;i<B.spine.length&&o.length<200;i++
 // rotasi
 const rots=[['Potret','portrait-primary',0],['Lanskap','landscape-primary',90],['Potret terbalik','portrait-secondary',180],['Lanskap terbalik','landscape-secondary',270]];
 $('rots').innerHTML=rots.map((r,i)=>`<button class="rt" data-o="${i}"><svg viewBox="0 0 24 24" style="transform:rotate(${r[2]}deg)"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 18h4"/></svg>${r[0]}</button>`).join('');
-$('rots').onclick=async e=>{const b=e.target.closest('[data-o]');if(!b)return;const so=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.ScreenOrientation;try{if(so)await so.lock({orientation:rots[+b.dataset.o][1]});else{if(!document.fullscreenElement)await R.requestFullscreen();await screen.orientation.lock(rots[+b.dataset.o][1])}}catch(x){toast('Rotasi tidak didukung')}};
+$('rots').onclick=async e=>{const b=e.target.closest('[data-o]');if(!b)return;const want=rots[+b.dataset.o][1],so=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.ScreenOrientation,wt=ms=>new Promise(r=>setTimeout(r,ms));
+ try{if(so){try{await so.unlock()}catch(x){}await wt(150);await so.lock({orientation:want});await wt(500);let cu='';try{cu=(await so.orientation()).type||''}catch(x){}
+   if(cu&&cu!==want){try{await so.unlock()}catch(x){}await wt(250);await so.lock({orientation:want});await wt(500);try{cu=(await so.orientation()).type||''}catch(x){}
+    if(cu&&cu!==want){try{if(!document.fullscreenElement&&R.requestFullscreen)await R.requestFullscreen();await screen.orientation.lock(want)}catch(x){}await wt(400);try{cu=(await so.orientation()).type||''}catch(x){}}
+    if(cu&&cu!==want)toast('Diminta '+want+', hasil '+cu)}}
+  else{if(!document.fullscreenElement)await R.requestFullscreen();await screen.orientation.lock(want)}}catch(x){toast('Rotasi tidak didukung')}};
 function toast(m){const t=$('ts');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',4000)}
 const sbar=v=>{const sb=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.StatusBar;if(sb)try{v?sb.show():sb.hide()}catch(e){}};
 // TTS
@@ -371,8 +392,14 @@ function ask(t){enterTTS();const top=S.getBoundingClientRect().top,bl=blocks(),v
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
 function halt(){try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
 const tparm=(p,q)=>{const v=nv.find(x=>x.key===cfg.voice);return{text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:q}};
+let tfail=0;const slp=ms=>new Promise(r=>setTimeout(r,ms));
 async function utter(parts,my){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
- for(const p of parts){if(my!==tok)return false;try{if(T)await T.speak(tparm(p,0));else await webSay(p,v&&speechSynthesis.getVoices()[v.i])}catch(e){if(my===tok){toast('TTS gagal: '+(e&&e.message||e));stopT()}return false}}
+ for(const p of parts){if(my!==tok)return false;
+  if(!T){try{await webSay(p,v&&speechSynthesis.getVoices()[v.i])}catch(e){}continue}
+  const base=tparm(p,0),vars=[base,base,{...base,voice:undefined},{...base,voice:undefined,lang:'id-ID'},{text:p,rate:cfg.rate,queueStrategy:0}];
+  let ok=false,err=null;
+  for(let a=0;a<vars.length;a++){if(my!==tok)return false;try{await T.speak(vars[a]);ok=true;break}catch(e){err=e;if(my!==tok)return false;await slp(150*(a+1))}}
+  if(ok)tfail=0;else{tfail++;if(tfail===1)toast('Kalimat dilewati: '+(err&&err.message||err));if(tfail>=6){toast('TTS berhenti: suara tidak bisa dipakai. Ganti suara di pengaturan.');stopT();return false}}}
  return my===tok}
 function tIcon(){const i=$('tpi');if(i)i.innerHTML=tOn?'<rect x="6" y="6" width="12" height="12" rx="2"/>':'<path d="M7 4l13 8-13 8z"/>';media()}
 function enterTTS(){if(tm)return;tm=true;R.classList.add('tm');setMenu(false);history.pushState({t:1},'');tIcon();info()}
@@ -393,7 +420,7 @@ function startT(){const bl=blocks(),top=S.getBoundingClientRect().top,vi=Math.ma
  speak(vi)}
 function stopT(){tok++;tOn=false;bg=null;tEnd=0;clearTimeout(tmrH);halt();clearHl();tIcon()}
 function armT(){clearTimeout(tmrH);tEnd=0;if(cfg.tmr>0){tEnd=Date.now()+cfg.tmr*60000;tmrH=setTimeout(timeUp,cfg.tmr*60000)}}
-function timeUp(){if(!tOn)return;const n=cfg.tmr;stopT();dlg('Timer selesai',`Pembacaan suara dihentikan setelah <b>${n} menit</b>.`,[['OK',null,1]])}
+function timeUp(){if(!tOn)return;const n=cfg.tmr;cfg.tmr=0;cfg.tmk='';ls.set('cfg',cfg);stopT();dlg('Timer selesai',`Pembacaan suara dihentikan setelah <b>${n} menit</b>.`,[['OK',null,1]])}
 function speak(i,si=0){
  const bl=blocks();tok++;halt();clearHl();
  if(i>=bl.length){if(mode()==='all'){const sc=C.querySelectorAll('section[data-ci]'),l=sc.length?+sc[sc.length-1].dataset.ci:ci;if(l<B.spine.length-1){const t=tok;addSec(l+1,false).then(()=>{if(t===tok)speak(i)})}else stopT();return}if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
@@ -669,5 +696,18 @@ function bsSheet(){const st=$('shc')?$('shc').scrollTop:0,L=brs().slice().sort((
 // init
 loadVoices();
 draw();
-(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw()})();
+(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw();window.__rdy=1})();
+// ---------- buka EPUB dari file manager / aplikasi lain
+async function openIncoming(url){
+ try{if(!url)return;for(let i=0;i<60&&!window.__rdy;i++)await slp(100);
+  const r=await fetch(Capacitor.convertFileSrc(url));if(!r.ok)throw new Error('HTTP '+r.status);
+  const bl=await r.blob();let n=decodeURIComponent(url.split('?')[0]).split('/').pop().split(':').pop()||'buku';if(!/\.epub$/i.test(n))n+='.epub';
+  const f=new File([bl],n,{type:'application/epub+zip'}),id=f.name+'|'+f.size;
+  if(R.style.display==='block'){stopT();history.back();await slp(300)}
+  await importFiles([f]);const bk=books.find(b=>b.id===id)||books.find(b=>b.id.endsWith('|'+f.size));
+  if(bk)openBook(bk.id);else toast('Gagal membuka file EPUB')}
+ catch(e){toast('Gagal membuka file: '+(e&&e.message||e))}}
+(()=>{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(!A)return;
+ try{A.addListener('appUrlOpen',d=>openIncoming(d&&d.url))}catch(e){}
+ try{Promise.resolve(A.getLaunchUrl()).then(d=>d&&d.url&&openIncoming(d.url)).catch(()=>{})}catch(e){}})();
 </script></body></html>
