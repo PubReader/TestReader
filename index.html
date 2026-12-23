@@ -361,7 +361,7 @@ function ttsPanel(v){
   const cv=nv.find(x=>x.key===cfg.voice),cc=cv?lcode(cv):'';
   const cs=Object.keys(gr).sort((a,b)=>(a==='id'?-1:b==='id'?1:0)||lname(a).localeCompare(lname(b)));
   p.innerHTML=hd('Audio','main')+`<div class="lb">Mesin suara</div>${sg('eng',[['Suara HP','dev'],['Gemini','gem']],cfg.eng||'dev')}<div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}">${cfg.eng==='gem'?'':'<div class="lb">Bahasa</div>'}`+(cfg.eng==='gem'?gemUI():cs.length?`<div class="vl">${cs.map(c=>`<div class="vr" data-g="voices" data-l="${c}"><span>${esc(lname(c))}<small>${gr[c].length} suara${c===cc?' &middot; sedang dipakai':''}</small></span><span class="vi">${c===cc?CHK:''}${ARW}</span></div>`).join('')}</div>`:'<div class="vl"><div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div></div>');
-  $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg();GA.playbackRate=cfg.rate};$('rr').onchange=()=>tOn&&speak(tI,tS)}
+  $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg();GA.playbackRate=cfg.rate};$('rr').onchange=()=>tOn&&tI>=0&&speak(tI,tS)}
  else if(v==='voices'){
   const l=nv.filter(x=>lcode(x)===vlang).sort((a,b)=>vlab(a).localeCompare(vlab(b))||(b.loc-a.loc));
   p.innerHTML=hd(lname(vlang),'audio')+`<div class="vl">${l.map(x=>`<div class="vr" data-vk="${esc(x.key)}"><span>${esc(vlab(x))}<small>${esc(x.lang)} &middot; ${x.loc?'offline':'online'}</small></span><span class="rb ${x.key===cfg.voice?'on':''}">${x.key===cfg.voice?CHK2:''}</span></div>`).join('')}</div>`}
@@ -374,17 +374,17 @@ function ttsPanel(v){
   const s=e.target.closest('[data-s]');if(s){const a=s.dataset.s,x=s.dataset.v;
    if(a==='tm'){if(x==='c'){cfg.tmk='c';cfg.tmr=cfg.tmr||15}else{cfg.tmk='';cfg.tmr=+x}applyCfg();if(tOn)armT()}
    if(a==='bg'){cfg.bg=x==='true';applyCfg()}
-   if(a==='eng'||a==='gm'){if(a==='eng')cfg.eng=x;else cfg.gm=x;applyCfg();ttsPanel('audio');if(tOn)speak(tI,tS);return}
+   if(a==='eng'||a==='gm'){if(a==='eng')cfg.eng=x;else cfg.gm=x;applyCfg();ttsPanel('audio');if(tOn&&tI>=0)speak(tI,tS);return}
    return ttsPanel('opt')}
   if(e.target.id==='gkl'){openLink('https://aistudio.google.com/apikey');return}
   if(e.target.id==='gks'){const v=($('gki').value||'').trim();if(v){cfg.gk=v;applyCfg();toast('Kunci disimpan');ttsPanel('audio')}else toast('Kunci masih kosong');return}
-  const gv=e.target.closest('[data-gv]');if(gv){cfg.gv=gv.dataset.gv;applyCfg();ttsPanel('audio');tOn?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
-  const r=e.target.closest('[data-vk]');if(r){cfg.voice=r.dataset.vk;applyCfg();ttsPanel('voices');tOn?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
+  const gv=e.target.closest('[data-gv]');if(gv){cfg.gv=gv.dataset.gv;applyCfg();ttsPanel('audio');tOn&&tI>=0?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
+  const r=e.target.closest('[data-vk]');if(r){cfg.voice=r.dataset.vk;applyCfg();ttsPanel('voices');tOn&&tI>=0?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
   if(e.target.closest('#rl')){stopT();rulesSheet()}};
  p.scrollTop=st}
 // kalimat
 const ABR=/(?:^|[\s"'“(])(?:dr|drs|tn|ny|bpk|prof|jl|mr|mrs|ms|hj|ir|kol|gub|sdr)\.$/i;
-function sentMap(el){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),map=[];let s='',n;
+function sentMap(el){if(!el)return{s:'',map:[]};const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),map=[];let s='',n;
  while(n=w.nextNode()){const t=n.nodeValue;for(let k=0;k<t.length;k++){if(/\s/.test(t[k])){if(s&&s[s.length-1]!==' '){s+=' ';map.push([n,k])}}else{s+=t[k];map.push([n,k])}}}
  if(s.endsWith(' ')){s=s.slice(0,-1);map.pop()}
  return{s,map}}
@@ -444,7 +444,7 @@ function stopT(){tok++;tOn=false;bg=null;tEnd=0;clearTimeout(tmrH);halt();clearH
 function armT(){clearTimeout(tmrH);tEnd=0;if(cfg.tmr>0){tEnd=Date.now()+cfg.tmr*60000;tmrH=setTimeout(timeUp,cfg.tmr*60000)}}
 function timeUp(){if(!tOn)return;const n=cfg.tmr;cfg.tmr=0;cfg.tmk='';ls.set('cfg',cfg);stopT();dlg('Timer selesai',`Pembacaan suara dihentikan setelah <b>${n} menit</b>.`,[['OK',null,1]])}
 function speak(i,si=0){
- const bl=blocks();tok++;halt();clearHl();
+ const bl=blocks();if(!(i>=0)||(i<bl.length&&!bl[i]))return;tok++;halt();clearHl();
  if(i>=bl.length){if(mode()==='all'){const sc=C.querySelectorAll('section[data-ci]'),l=sc.length?+sc[sc.length-1].dataset.ci:ci;if(l<B.spine.length-1){const t=tok;addSec(l+1,false).then(()=>{if(t===tok)speak(i)})}else stopT();return}if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
  if(!tOn)armT();tOn=true;tI=i;tS=si;tIcon();info();
  const el=bl[i],my=tok,m=sentMap(el),ss=sents(m.s);cur={el,map:m.map,ss};
@@ -806,7 +806,7 @@ async function gemBlock(ss,si,my,i){
  return ok&&my===tok}
 async function gemUtter(parts,my){try{const url=await gemReq(parts.join(' '));if(my!==tok)return false;return await gemPlay(url)&&my===tok}catch(e){if(my===tok)toast('Gemini gagal: '+(e&&e.message||e));return false}}
 async function utter(parts,my){return cfg.eng==='gem'?gemUtter(parts,my):utterDev(parts,my)}
-function gemUI(){return `<div class="lb">Model</div>${sg('gm',[['3.8 Flash','gemini-3.8-flash-tts'],['3.8 Flash-Lite','gemini-3.8-flash-lite-tts']],cfg.gm||'gemini-3.8-flash-tts')}<div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Flash: kualitas tertinggi. Flash-Lite: lebih cepat dan lebih hemat kuota.</div><div class="lb">Kunci API Gemini</div><input class="sh-in" id="gki" type="password" placeholder="${cfg.gk?'Tersimpan. Ketik untuk mengganti':'Tempel kunci di sini'}" autocomplete="off" style="margin-bottom:8px"><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Kunci dari aistudio.google.com/apikey. Ada jatah gratis dengan batas pemakaian. Di jatah gratis, teks yang dikirim dapat dipakai Google untuk meningkatkan produknya. Butuh internet.</div><div class="lb">Suara</div><div class="vl">${GV.map(x=>`<div class="vr" data-gv="${x[0]}"><span>${x[0]}<small>${x[1]}</small></span><span class="rb ${(cfg.gv||'Kore')===x[0]?'on':''}">${(cfg.gv||'Kore')===x[0]?CHK2:''}</span></div>`).join('')}</div>`}
+function gemUI(){return `<div class="lb">Model</div>${sg('gm',[['3.8 Flash','gemini-3.8-flash-tts'],['3.8 Flash-Lite','gemini-3.8-flash-lite-tts']],cfg.gm||'gemini-3.8-flash-tts')}<div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Flash: kualitas tertinggi. Flash-Lite: lebih cepat dan lebih hemat kuota.</div><div class="lb">Kunci API Gemini</div><input class="sh-in" id="gki" type="text" value="${esc(cfg.gk||'')}" placeholder="Tempel kunci di sini" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:6px"><div style="color:${cfg.gk?'var(--acc)':'var(--mut)'};font-size:12.5px;margin-bottom:8px">${cfg.gk?'Kunci tersimpan':'Belum ada kunci'}</div><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Kunci dari aistudio.google.com/apikey. Ada jatah gratis dengan batas pemakaian. Di jatah gratis, teks yang dikirim dapat dipakai Google untuk meningkatkan produknya. Butuh internet.</div><div class="lb">Suara</div><div class="vl">${GV.map(x=>`<div class="vr" data-gv="${x[0]}"><span>${x[0]}<small>${x[1]}</small></span><span class="rb ${(cfg.gv||'Kore')===x[0]?'on':''}">${(cfg.gv||'Kore')===x[0]?CHK2:''}</span></div>`).join('')}</div>`}
 let selTxt='';
 document.addEventListener('selectionchange',()=>{const g=getSelection();let t='';if(g&&!g.isCollapsed&&R.style.display==='block'&&g.anchorNode&&C.contains(g.anchorNode))t=g.toString().trim();if(t)selTxt=t;$('sel').style.display=t?'flex':'none'});
 $('sel').addEventListener('pointerdown',e=>e.preventDefault());
