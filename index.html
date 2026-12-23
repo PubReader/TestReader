@@ -141,6 +141,11 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 #trs{position:fixed;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:10px 14px;border-radius:12px;z-index:26;display:none;align-items:center;justify-content:space-between}#trs button{color:#ffb089;padding:4px 8px}
 .axr{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px;border-radius:12px;background:var(--card);margin-bottom:8px;text-align:left;color:var(--fg)}.axr small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .axq{background:var(--card);border-radius:12px;padding:12px;line-height:1.5;max-height:160px;overflow:auto;white-space:pre-wrap;user-select:text;-webkit-user-select:text}.axq.big{font-size:16px;max-height:220px}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 4px}.lrow span{font-size:13px;color:var(--mut)}
+.lbtn{padding:10px 18px;border-radius:12px;border:1.5px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--bg));font-weight:600}
+.axp,.axo{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:12px;margin-bottom:8px;text-align:left;font-weight:600}
+.axp{background:var(--acc);color:#fff}.axo{border:1.5px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
+.axp small,.axo small{display:block;font-weight:400;font-size:12px;margin-top:2px;opacity:.85;color:inherit}
 #c .tr{margin:-.35em 0 1.1em;padding:.3em .8em;border-left:3px solid var(--acc);font-size:.88em;line-height:1.5;font-style:italic;opacity:.88;text-align:left}.hidetr .tr{display:none}
 </style></head><body>
 <div id="lib">
@@ -714,45 +719,66 @@ draw();
 function dimApply(){const d=$('dim');if(!d)return;d.style.opacity=((100-(cfg.br||100))/100*.9).toFixed(3);const r=$('brs');if(r&&+r.value!==cfg.br)r.value=cfg.br}
 $('brs').oninput=e=>{cfg.br=+e.target.value;dimApply();ls.set('cfg',cfg)};dimApply();
 const LANGS=[['id','Indonesia'],['en','Inggris'],['ja','Jepang'],['ko','Korea'],['zh-CN','Mandarin'],['es','Spanyol'],['fr','Prancis'],['de','Jerman'],['ar','Arab'],['ru','Rusia'],['pt','Portugis'],['tr','Turki'],['hi','Hindi'],['th','Thai'],['ms','Melayu']];
-const ENG=[['g','A','Google'],['m','B','MyMemory'],['l','C','Lingva'],['a','D','Aplikasi Google Translate']];
+const ENG=[['g','A','Google'],['m','B','MyMemory'],['c','C','Microsoft'],['d','D','Gemini (kunci gratis)']];
+if(!ENG.find(x=>x[0]===cfg.te))cfg.te='g';
 const lnm=c=>(LANGS.find(x=>x[0]===c)||[0,c])[1],enm=c=>{const x=ENG.find(y=>y[0]===c)||ENG[0];return x[1]+' '+x[2]};
+const legend=()=>ENG.map(x=>x[1]+' '+x[2]).join(' &middot; ');
 const CAP=()=>window.Capacitor&&Capacitor.Plugins||{};
-async function jget(url){const H=CAP().CapacitorHttp;
- if(H){try{const r=await H.get({url});if(r.status>=200&&r.status<300)return typeof r.data==='string'?JSON.parse(r.data):r.data}catch(e){}}
- const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function jget(url,txt){const H=CAP().CapacitorHttp;
+ if(H){try{const r=await H.get(txt?{url,responseType:'text'}:{url});if(r.status>=200&&r.status<300)return txt||typeof r.data!=='string'?r.data:JSON.parse(r.data)}catch(e){}}
+ const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return txt?r.text():r.json()}
+async function jpost(url,data,headers){const H=CAP().CapacitorHttp,hd=Object.assign({'Content-Type':'application/json'},headers||{});
+ if(H){for(const body of [data,JSON.stringify(data)]){try{const r=await H.post({url,headers:hd,data:body});let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){}}
+   if(r.status>=200&&r.status<300)return d;throw Object.assign(new Error((d&&d.error&&(d.error.message||d.error))||('HTTP '+r.status)),{http:r.status})}catch(e){if(e&&e.http)throw e}}}
+ const r=await fetch(url,{method:'POST',headers:hd,body:JSON.stringify(data)}),d=await r.json().catch(()=>null);if(!r.ok)throw new Error((d&&d.error&&(d.error.message||d.error))||'HTTP '+r.status);return d}
+let msTok='',msExp=0;
+async function msToken(){if(msTok&&Date.now()<msExp)return msTok;let t=await jget('https://edge.microsoft.com/translate/auth',true);t=String(t).replace(/"/g,'').trim();if(t.length<50)throw new Error('Token Microsoft gagal');msTok=t;msExp=Date.now()+8*6e4;return t}
+async function msTr(t,tl){const tok=await msToken(),d=await jpost('https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to='+({'zh-CN':'zh-Hans'}[tl]||tl),[{Text:t}],{Authorization:'Bearer '+tok});if(!d||!d[0]||!d[0].translations)throw new Error('Microsoft gagal');return d[0].translations[0].text}
+async function gem(prompt){if(!cfg.gk)throw new Error('Kunci API Gemini belum diisi');
+ const d=await jpost('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(cfg.gk),{contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.2}});
+ const t=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts.map(p=>p.text||'').join('');if(!t)throw new Error((d&&d.error&&d.error.message)||'Gemini tidak membalas');return t.trim()}
+async function gemRetry(prompt,my){for(let a=0;;a++){try{return await gem(prompt)}catch(e){const m=String(e&&e.message||e);if(a>=3||!/429|quota|rate|exhaust|overload|unavailable|503/i.test(m))throw e;if(my&&$('trn'))$('trn').textContent='Menunggu batas gratis Gemini…';await new Promise(r=>setTimeout(r,7000*(a+1)));if(my&&my!==trK)throw new Error('dibatalkan')}}}
 const tcache=new Map();
 function chunks(t,max){const out=[];let c='';(t.match(/[^.!?…\n]+[.!?…]*["”’')\]]*\s*|\n+/g)||[t]).forEach(x=>{if((c+x).length>max&&c){out.push(c);c=''}c+=x;while(c.length>max){out.push(c.slice(0,max));c=c.slice(max)}});if(c.trim())out.push(c);return out}
 async function tr1(t,eng,tl){
  if(eng==='g'){const d=await jget('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+tl+'&dt=t&q='+encodeURIComponent(t));return d[0].map(x=>x[0]||'').join('')}
  if(eng==='m'){const d=await jget('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t)+'&langpair=Autodetect|'+tl),x=d.responseData&&d.responseData.translatedText;if(!x||(d.responseStatus&&d.responseStatus!=200))throw new Error(d.responseDetails||'MyMemory gagal');return x}
- if(eng==='l'){const d=await jget('https://lingva.ml/api/v1/auto/'+tl.replace('zh-CN','zh')+'/'+encodeURIComponent(t));if(!d.translation)throw new Error('Lingva gagal');return d.translation}
- throw new Error('Mesin ini tidak bisa dipakai di sini')}
-async function trans(t,eng,tl){const key=eng+'|'+tl+'|'+t;if(tcache.has(key))return tcache.get(key);const max=eng==='m'?450:eng==='l'?700:1500;let out='';
+ if(eng==='c')return msTr(t,tl);
+ if(eng==='d')return gemRetry('Terjemahkan teks berikut ke bahasa '+lnm(tl)+' secara natural dan pertahankan nama tokoh serta gaya narasi. Tulis hanya hasil terjemahan, tanpa penjelasan.\n\n'+t);
+ throw new Error('Mesin tidak dikenal')}
+async function trans(t,eng,tl){const key=eng+'|'+tl+'|'+t;if(tcache.has(key))return tcache.get(key);const max={g:1500,m:450,c:4000,d:6000}[eng]||1000;let out='';
  for(const c of chunks(t,max)){out+=c.trim()?await tr1(c,eng,tl):c}tcache.set(key,out);return out}
 async function copyT(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(x){return false}}}
-async function openGT(t,tl){const u='https://translate.google.com/?sl=auto&tl='+tl+'&text='+encodeURIComponent(t.slice(0,1500))+'&op=translate',A=CAP().App;try{A?await A.openUrl({url:u}):window.open(u)}catch(e){toast('Gagal membuka Google Translate')}}
+async function openLink(u){const L=CAP().AppLauncher;try{L?await L.openUrl({url:u}):window.open(u)}catch(e){toast('Gagal membuka tautan')}}
 function langSheet(cb){sheet('<div style="font-weight:600;margin-bottom:10px">Bahasa tujuan</div>'+LANGS.map(x=>`<button class="chip ${x[0]===cfg.tl?'on':''}" data-l="${x[0]}">${x[1]}</button>`).join(''));$('shc').onclick=e=>{const b=e.target.closest('[data-l]');if(b)cb(b.dataset.l)}}
+const keyBox=()=>`<div class="lb">Kunci API Gemini (gratis)</div><input class="sh-in" id="gki" type="password" placeholder="${cfg.gk?'Tersimpan. Ketik untuk mengganti':'Tempel kunci di sini'}" autocomplete="off" style="margin-bottom:8px"><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div class="lb" style="margin-top:6px">Gratis dari Google AI Studio (aistudio.google.com/apikey), umumnya tanpa kartu kredit, dengan batas pemakaian harian.</div>`;
+function keyAct(b,after){if(b.id==='gkl'){openLink('https://aistudio.google.com/apikey');return true}if(b.id==='gks'){const v=($('gki').value||'').trim();if(v){cfg.gk=v;applyCfg();toast('Kunci disimpan');after()}else toast('Kunci masih kosong');return true}return false}
 let trTk=0,trK=0;
 function trSheet(text,eng,tl){eng=eng||cfg.te;tl=tl||cfg.tl;cfg.te=eng;cfg.tl=tl;applyCfg();const my=++trTk,pv=text.length>400?text.slice(0,400)+'…':text;
- sheet(`<div class="lb">Asli</div><div class="axq">${esc(pv)}</div><div class="lb">Terjemahan &middot; ${esc(lnm(tl))}</div><div class="axq big" id="tro">Menerjemahkan…</div><div class="lb">Mesin</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===eng?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${ENG.map(x=>x[1]+' '+x[2]).join(' &middot; ')}</div><div class="seg" style="margin-top:10px"><button id="tlg">${esc(lnm(tl))}</button><button id="tcp">Salin</button><button id="tai">Tanya AI</button></div>`);
+ sheet(`<div class="lb">Asli</div><div class="axq">${esc(pv)}</div><div class="lb">Terjemahan</div><div class="axq big" id="tro">Menerjemahkan…</div><div class="lb">Mesin</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===eng?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${legend()}</div>${eng==='d'?keyBox():''}<div class="lrow"><span>Bahasa tujuan</span><button class="lbtn" id="tlg">${esc(lnm(tl))} &#9662;</button></div>`);
  $('shc').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(keyAct(b,()=>trSheet(text,eng,tl)))return;
   if(b.dataset.e)trSheet(text,b.dataset.e,tl);
-  else if(b.id==='tlg')langSheet(c=>trSheet(text,eng,c));
-  else if(b.id==='tcp')copyT($('tro').textContent).then(()=>toast('Terjemahan disalin'));
-  else if(b.id==='tai')aiSheet(text,'sel')};
- if(eng==='a'){openGT(text,tl);$('tro').textContent='Dibuka di Google Translate.';return}
+  else if(b.id==='tlg')langSheet(c=>trSheet(text,eng,c))};
+ if(eng==='d'&&!cfg.gk){$('tro').textContent='Isi kunci API Gemini di bawah dulu.';return}
  trans(text,eng,tl).then(r=>{if(my===trTk&&$('tro'))$('tro').textContent=r}).catch(e=>{if(my===trTk&&$('tro'))$('tro').textContent='Gagal: '+(e&&e.message||e)+'. Coba mesin lain.'})}
-async function transChapter(){const eng=cfg.te,tl=cfg.tl;if(eng==='a'){toast('Mesin D hanya untuk teks terpilih. Pilih A, B atau C.');return}
- const my=++trK,bl=blocks().filter(b=>!(b.nextElementSibling&&b.nextElementSibling.classList.contains('tr'))),n=bl.length;if(!n){toast('Bab ini sudah diterjemahkan');return}
- setMenu(false);const st=$('trs'),q=bl.slice();let done=0;const upd=()=>{$('trn').textContent=`Menerjemahkan ${done}/${n}`};upd();st.style.display='flex';
+async function transChapter(){const eng=cfg.te,tl=cfg.tl;if(eng==='d'&&!cfg.gk){toast('Isi kunci API Gemini dulu');return}
+ const my=++trK,bl=blocks().filter(b=>!(b.nextElementSibling&&b.nextElementSibling.classList.contains('tr'))&&/\p{L}/u.test(b.textContent)),n=bl.length;if(!n){toast('Bab ini sudah diterjemahkan');return}
+ setMenu(false);const st=$('trs');let done=0;const upd=()=>{$('trn').textContent=`Menerjemahkan ${done}/${n}`};upd();st.style.display='flex';
  $('trx').onclick=()=>{trK++;st.style.display='none'};
- const pool=async()=>{while(q.length&&my===trK){const el=q.shift(),t=el.textContent.replace(/\s+/g,' ').trim();
-   if(/[\p{L}]/u.test(t)){try{const r=await trans(t,eng,tl);if(my!==trK)return;const d=document.createElement('div');d.className='tr';d.textContent=r;el.after(d)}catch(e){if(my===trK){trK++;st.style.display='none';toast('Terjemahan gagal: '+(e&&e.message||e)+'. Coba mesin lain.')}return}}
-   done++;upd()}};
- await Promise.all([pool(),pool(),pool()]);if(my===trK){st.style.display='none';toast('Bab selesai diterjemahkan')}}
-function aiPanel(p){const has=!!C.querySelector('.tr');
- p.innerHTML=`<button class="axr" data-a="tb"><span>Terjemahkan bab ini<small>Muncul di bawah tiap paragraf &middot; ${esc(enm(cfg.te))} &middot; ke ${esc(lnm(cfg.tl))}</small></span>&rsaquo;</button>${has?`<button class="axr" data-a="th"><span>${C.classList.contains('hidetr')?'Tampilkan':'Sembunyikan'} terjemahan</span></button><button class="axr" data-a="tx"><span>Hapus terjemahan</span></button>`:''}<button class="axr" data-a="ai"><span>Tanya AI tentang bab ini<small>Claude, ChatGPT atau Gemini</small></span>&rsaquo;</button><div class="lb">Mesin terjemahan</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===cfg.te?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${ENG.map(x=>x[1]+' '+x[2]).join(' &middot; ')}</div><div class="lb">Bahasa tujuan</div><button class="axr" data-a="lg"><span>${esc(lnm(cfg.tl))}</span>&rsaquo;</button>`;
- p.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.e){cfg.te=b.dataset.e;applyCfg();aiPanel(p);return}const a=b.dataset.a;
+ const put=(el,t)=>{const d=document.createElement('div');d.className='tr';d.textContent=t;el.after(d)},nt=el=>el.textContent.replace(/\s+/g,' ').trim();
+ try{
+  if(eng==='d'){const g=[];let cur=[],len=0;bl.forEach(el=>{const t=nt(el);if(len+t.length>3500&&cur.length){g.push(cur);cur=[];len=0}cur.push({el,t});len+=t.length});if(cur.length)g.push(cur);
+   for(const grp of g){if(my!==trK)return;
+    const out=await gemRetry(`Terjemahkan setiap paragraf bertanda [[n]] di bawah ke bahasa ${lnm(tl)} secara natural dan pertahankan nama tokoh serta gaya narasi. Tulis hasil dengan penanda [[n]] yang sama di awal tiap paragraf, satu paragraf per penanda, tanpa penjelasan.\n\n`+grp.map((x,i)=>`[[${i+1}]] ${x.t}`).join('\n\n'),my);
+    if(my!==trK)return;const pr=out.split(/\[\[(\d+)\]\]/),mp={};for(let i=1;i<pr.length;i+=2)mp[+pr[i]]=pr[i+1].trim();
+    grp.forEach((x,i)=>{if(mp[i+1])put(x.el,mp[i+1])});done+=grp.length;upd()}}
+  else{const q=bl.slice(),pool=async()=>{while(q.length&&my===trK){const el=q.shift(),r=await trans(nt(el),eng,tl);if(my!==trK)return;put(el,r);done++;upd()}};await Promise.all([pool(),pool(),pool()])}
+ }catch(e){if(my===trK){trK++;st.style.display='none';toast('Terjemahan gagal: '+(e&&e.message||e)+'. Coba mesin lain.')}return}
+ if(my===trK){st.style.display='none';toast('Bab selesai diterjemahkan')}}
+function aiPanel(p){const has=!!C.querySelector('.tr'),hid=C.classList.contains('hidetr');
+ p.innerHTML=`<div class="lrow" style="margin-top:0"><span>Bahasa tujuan</span><button class="lbtn" data-a="lg">${esc(lnm(cfg.tl))} &#9662;</button></div><button class="axp" data-a="tb"><span>Terjemahkan bab ini<small>${esc(enm(cfg.te))} &middot; muncul di bawah tiap paragraf</small></span>&rsaquo;</button>${has?`<div class="seg" style="margin:0 0 8px"><button style="flex:1 1 0" data-a="th">${hid?'Tampilkan':'Sembunyikan'}</button><button style="flex:1 1 0" data-a="tx">Hapus terjemahan</button></div>`:''}<button class="axo" data-a="ai"><span>Tanya AI tentang bab ini<small>Claude, ChatGPT atau Gemini</small></span>&rsaquo;</button><div class="lb">Mesin terjemahan</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===cfg.te?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${legend()}</div>${cfg.te==='d'?keyBox():''}`;
+ p.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(keyAct(b,()=>aiPanel(p)))return;if(b.dataset.e){cfg.te=b.dataset.e;applyCfg();aiPanel(p);return}const a=b.dataset.a;
   if(a==='tb'){closeP();transChapter()}
   else if(a==='th'){C.classList.toggle('hidetr');aiPanel(p)}
   else if(a==='tx'){C.querySelectorAll('.tr').forEach(x=>x.remove());aiPanel(p)}
@@ -762,11 +788,11 @@ const chapText=()=>blocks().map(e=>e.textContent.replace(/\s+/g,' ').trim()).joi
 const APPS={claude:['com.anthropic.claude','Claude','https://claude.ai/new?q='],chatgpt:['com.openai.chatgpt','ChatGPT','https://chatgpt.com/?q='],gemini:['com.google.android.apps.bard','Gemini','https://gemini.google.com/app']};
 async function goAI(k,t){const ok=await copyT(t),P=CAP();
  if(k==='share'){try{P.Share?await P.Share.share({text:t,dialogTitle:'Kirim ke AI'}):await navigator.share({text:t})}catch(e){}return}
- const a=APPS[k],A=P.App;if(!A){toast(ok?'Teks disalin. Buka '+a[1]+' lalu tempel':'Gagal menyalin');return}
- try{let can=false;try{can=(await A.canOpenUrl({url:a[0]})).value}catch(e){}
-  if(can){await A.openUrl({url:a[0]});toast((ok?'Teks disalin. ':'')+'Tempel di '+a[1])}
-  else{await A.openUrl({url:a[2]+(k==='gemini'?'':encodeURIComponent(t.slice(0,1500)))});toast(a[1]+' belum terpasang, membuka web')}}
- catch(e){toast('Gagal membuka '+a[1])}}
+ const a=APPS[k],L=P.AppLauncher;if(!L){toast(ok?'Teks disalin. Buka '+a[1]+' lalu tempel':'Gagal menyalin');return}
+ try{let can=false;try{can=(await L.canOpenUrl({url:a[0]})).value}catch(e){}
+  if(can){const r=await L.openUrl({url:a[0]});if(r&&r.completed===false)throw new Error('aplikasi tidak bisa dibuka');toast((ok?'Teks disalin. ':'')+'Tempel di '+a[1])}
+  else{await L.openUrl({url:a[2]+(k==='gemini'?'':encodeURIComponent(t.slice(0,1500)))});toast((ok?'Teks disalin. ':'')+a[1]+' belum terdeteksi, membuka web')}}
+ catch(e){toast('Gagal membuka '+a[1]+': '+(e&&e.message||e))}}
 function aiSheet(text,kind){const IN=[['Jelaskan maksud teks ini','Jelaskan'],['Ringkas teks ini','Ringkas'],['Artikan kata dan istilah yang sulit','Artikan'],['Analisis karakter dan alurnya','Analisis'],['Terjemahkan ke bahasa '+lnm(cfg.tl),'Terjemahkan']];let ins=IN[0][0];
  sheet(`<div style="font-weight:600;margin-bottom:8px">Tanya AI</div><div class="axq" style="max-height:80px">${esc(text.slice(0,240))}${text.length>240?'…':''}</div><div class="lb" style="margin:6px 0 10px">${kind==='bab'?'Satu bab penuh':'Teks terpilih'} &middot; ${text.length} karakter</div><div id="aic">${IN.map((c,i)=>`<button class="chip ${i?'':'on'}" data-i="${i}">${c[1]}</button>`).join('')}</div><input class="sh-in" id="aq" placeholder="Atau tulis pertanyaan sendiri"><button class="axr" data-k="claude"><span>Claude</span>&rsaquo;</button><button class="axr" data-k="chatgpt"><span>ChatGPT</span>&rsaquo;</button><button class="axr" data-k="gemini"><span>Gemini</span>&rsaquo;</button><button class="axr" data-k="share"><span>Bagikan ke aplikasi lain…</span>&rsaquo;</button><div class="lb">Teks otomatis disalin. Tempel di aplikasi AI bila belum terisi.</div>`);
  const mk=()=>{const q=$('aq').value.trim()||ins,bt=B&&B.meta?B.meta.title:'';return q+'\n\nBuku: '+bt+'\n\n"""\n'+(text.length>30000?text.slice(0,30000)+'\n[dipotong]':text)+'\n"""'};
