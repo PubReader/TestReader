@@ -191,7 +191,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('epubdb',1);r.onupgradeneeded=()=>{r.result.createObjectStore('m',{keyPath:'id'});r.onupgradeneeded=null;r.result.createObjectStore('f')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const db=async(st,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(st,mode),rq=fn(t.objectStore(st));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=()=>no(t.error)})};
 let books=[],cats=ls.get('cats',['Horor','SoL','Drama']),cat='Semua',cfg=Object.assign({rt:'putih',ff:'Georgia,serif',fs:19,lh:1.7,rm:'chapter',wsp:0,psp:.9,bst:'dash',bsn:'m',full:false,voice:'',rate:1,tmr:0,tmk:'',bg:false,cb:'#20262e',cf:'#d8dee9',ch:'#5c6a3a'},ls.get('cfg',{}));
-cfg.tmr=0;cfg.tmk='';cfg.te=cfg.te||'g';cfg.tl=cfg.tl||'id';cfg.br=cfg.br||100;
+cfg.tmr=0;cfg.tmk='';cfg.tl=cfg.tl||'id';cfg.br=cfg.br||100;cfg.eng=cfg.eng||'dev';
 const zfile=(z,p)=>{let f=z.file(p);if(f)return f;try{f=z.file(encodeURI(p));if(f)return f}catch(e){}const m=z.file(new RegExp('^'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$','i'));return m&&m[0]||null};
 const rs=(b,r)=>decodeURIComponent(new URL(r,'http://x/'+b).pathname.slice(1));
 const pgOf=id=>{const p=ls.get('p:'+id,null);return p&&p.n?Math.min(100,Math.round(100*(p.c+p.s)/p.n)):0};
@@ -360,8 +360,8 @@ function ttsPanel(v){
   const gr={};nv.forEach(x=>{(gr[lcode(x)]=gr[lcode(x)]||[]).push(x)});
   const cv=nv.find(x=>x.key===cfg.voice),cc=cv?lcode(cv):'';
   const cs=Object.keys(gr).sort((a,b)=>(a==='id'?-1:b==='id'?1:0)||lname(a).localeCompare(lname(b)));
-  p.innerHTML=hd('Audio','main')+`<div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}"><div class="lb">Bahasa</div>`+(cs.length?`<div class="vl">${cs.map(c=>`<div class="vr" data-g="voices" data-l="${c}"><span>${esc(lname(c))}<small>${gr[c].length} suara${c===cc?' &middot; sedang dipakai':''}</small></span><span class="vi">${c===cc?CHK:''}${ARW}</span></div>`).join('')}</div>`:'<div class="vl"><div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div></div>');
-  $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg()};$('rr').onchange=()=>tOn&&speak(tI,tS)}
+  p.innerHTML=hd('Audio','main')+`<div class="lb">Mesin suara</div>${sg('eng',[['Suara HP','dev'],['Gemini','gem']],cfg.eng||'dev')}<div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}">${cfg.eng==='gem'?'':'<div class="lb">Bahasa</div>'}`+(cfg.eng==='gem'?gemUI():cs.length?`<div class="vl">${cs.map(c=>`<div class="vr" data-g="voices" data-l="${c}"><span>${esc(lname(c))}<small>${gr[c].length} suara${c===cc?' &middot; sedang dipakai':''}</small></span><span class="vi">${c===cc?CHK:''}${ARW}</span></div>`).join('')}</div>`:'<div class="vl"><div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div></div>');
+  $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg();GA.playbackRate=cfg.rate};$('rr').onchange=()=>tOn&&speak(tI,tS)}
  else if(v==='voices'){
   const l=nv.filter(x=>lcode(x)===vlang).sort((a,b)=>vlab(a).localeCompare(vlab(b))||(b.loc-a.loc));
   p.innerHTML=hd(lname(vlang),'audio')+`<div class="vl">${l.map(x=>`<div class="vr" data-vk="${esc(x.key)}"><span>${esc(vlab(x))}<small>${esc(x.lang)} &middot; ${x.loc?'offline':'online'}</small></span><span class="rb ${x.key===cfg.voice?'on':''}">${x.key===cfg.voice?CHK2:''}</span></div>`).join('')}</div>`}
@@ -374,7 +374,11 @@ function ttsPanel(v){
   const s=e.target.closest('[data-s]');if(s){const a=s.dataset.s,x=s.dataset.v;
    if(a==='tm'){if(x==='c'){cfg.tmk='c';cfg.tmr=cfg.tmr||15}else{cfg.tmk='';cfg.tmr=+x}applyCfg();if(tOn)armT()}
    if(a==='bg'){cfg.bg=x==='true';applyCfg()}
+   if(a==='eng'||a==='gm'){if(a==='eng')cfg.eng=x;else cfg.gm=x;applyCfg();ttsPanel('audio');if(tOn)speak(tI,tS);return}
    return ttsPanel('opt')}
+  if(e.target.id==='gkl'){openLink('https://aistudio.google.com/apikey');return}
+  if(e.target.id==='gks'){const v=($('gki').value||'').trim();if(v){cfg.gk=v;applyCfg();toast('Kunci disimpan');ttsPanel('audio')}else toast('Kunci masih kosong');return}
+  const gv=e.target.closest('[data-gv]');if(gv){cfg.gv=gv.dataset.gv;applyCfg();ttsPanel('audio');tOn?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
   const r=e.target.closest('[data-vk]');if(r){cfg.voice=r.dataset.vk;applyCfg();ttsPanel('voices');tOn?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
   if(e.target.closest('#rl')){stopT();rulesSheet()}};
  p.scrollTop=st}
@@ -408,10 +412,10 @@ function ask(t){enterTTS();const top=S.getBoundingClientRect().top,bl=blocks(),v
  dlg('Lanjut dari mana?',`Terakhir: <b>${lbl(t.c,t.i)}</b><br>Layar: <b>${lbl(c,inCh(c).indexOf(bl[vi]))}</b>`,[['Dari layar ini',()=>speak(vi),1],['Bacaan terakhir',()=>goLast(t,true)]])}
 // suara
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
-function halt(){try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
+function halt(){gemStop();try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
 const tparm=(p,q)=>{const v=nv.find(x=>x.key===cfg.voice);return{text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:q}};
 let tfail=0;const slp=ms=>new Promise(r=>setTimeout(r,ms));
-async function utter(parts,my){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
+async function utterDev(parts,my){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
  for(const p of parts){if(my!==tok)return false;
   if(!T){try{await webSay(p,v&&speechSynthesis.getVoices()[v.i])}catch(e){}continue}
   const base=tparm(p,0),vars=[base,base,{...base,voice:undefined},{...base,voice:undefined,lang:'id-ID'},{text:p,rate:cfg.rate,queueStrategy:0}];
@@ -444,7 +448,7 @@ function speak(i,si=0){
  if(i>=bl.length){if(mode()==='all'){const sc=C.querySelectorAll('section[data-ci]'),l=sc.length?+sc[sc.length-1].dataset.ci:ci;if(l<B.spine.length-1){const t=tok;addSec(l+1,false).then(()=>{if(t===tok)speak(i)})}else stopT();return}if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
  if(!tOn)armT();tOn=true;tI=i;tS=si;tIcon();info();
  const el=bl[i],my=tok,m=sentMap(el),ss=sents(m.s);cur={el,map:m.map,ss};
- (async()=>{if(si===0&&el.previousElementSibling&&el.previousElementSibling.classList.contains('sb')){await new Promise(r=>setTimeout(r,800));if(my!==tok)return}for(let k=si;k<ss.length;k++){if(my!==tok)return;tS=k;mark(k);const t=applyRules(ss[k].t);if(!/[\p{L}\p{N}]/u.test(t))continue;if(!await utter(chunk(t),my))return;if(tEnd&&Date.now()>=tEnd){timeUp();return}}
+ (async()=>{if(si===0&&el.previousElementSibling&&el.previousElementSibling.classList.contains('sb')){await new Promise(r=>setTimeout(r,800));if(my!==tok)return}if(cfg.eng==='gem'){const ok=await gemBlock(ss,si,my,i);if(ok&&my===tok&&tOn){if(tEnd&&Date.now()>=tEnd){timeUp();return}speak(i+1)}return}for(let k=si;k<ss.length;k++){if(my!==tok)return;tS=k;mark(k);const t=applyRules(ss[k].t);if(!/[\p{L}\p{N}]/u.test(t))continue;if(!await utter(chunk(t),my))return;if(tEnd&&Date.now()>=tEnd){timeUp();return}}
   if(my===tok&&tOn)speak(i+1)})();
 }
 // lanjut baca saat layar mati / keluar aplikasi: antrekan sisa kalimat ke mesin TTS
@@ -457,7 +461,7 @@ function bgBack(){if(!bg)return;setTimeout(()=>{const o=bg;if(!o)return;bg=null;
  if(tEnd&&Date.now()>=tEnd){timeUp();return}
  if(!o.items.length||o.done){speak((o.items.length?o.items[o.items.length-1].b:tI)+1);return}
  const it=o.items[Math.min(o.pos,o.items.length-1)];speak(it.b,it.k)},350)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tOn||bg)return;cfg.bg&&NT()?bgStart():stopT()}else{bgBack();imm()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tOn||bg)return;if(cfg.eng==='gem'){cfg.bg||stopT();return}cfg.bg&&NT()?bgStart():stopT()}else{bgBack();imm()}});
 // ---------- mode layar, immersive, notifikasi media
 function imm(){const on=R.style.display==='block'&&!menu&&!pan&&!cpOpen&&!dlgOpen&&!spOpen&&!bsPick;if(window.PubNative){try{PubNative.immersive(on)}catch(e){}}else sbar(!on)}
 function pageStep(d){const m=mode();
@@ -715,70 +719,43 @@ function bsSheet(){const st=$('shc')?$('shc').scrollTop:0,L=brs().slice().sort((
 loadVoices();
 draw();
 (async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw();window.__rdy=1})();
-// ---------- pencahayaan, terjemah, tanya AI
+// ---------- pencahayaan, terjemah (Google), tanya AI, Gemini TTS
 function dimApply(){const d=$('dim');if(!d)return;d.style.opacity=((100-(cfg.br||100))/100*.9).toFixed(3);const r=$('brs');if(r&&+r.value!==cfg.br)r.value=cfg.br}
 $('brs').oninput=e=>{cfg.br=+e.target.value;dimApply();ls.set('cfg',cfg)};dimApply();
 const LANGS=[['id','Indonesia'],['en','Inggris'],['ja','Jepang'],['ko','Korea'],['zh-CN','Mandarin'],['es','Spanyol'],['fr','Prancis'],['de','Jerman'],['ar','Arab'],['ru','Rusia'],['pt','Portugis'],['tr','Turki'],['hi','Hindi'],['th','Thai'],['ms','Melayu']];
-const ENG=[['g','A','Google'],['m','B','MyMemory'],['c','C','Microsoft'],['d','D','Gemini (kunci gratis)']];
-if(!ENG.find(x=>x[0]===cfg.te))cfg.te='g';
-const lnm=c=>(LANGS.find(x=>x[0]===c)||[0,c])[1],enm=c=>{const x=ENG.find(y=>y[0]===c)||ENG[0];return x[1]+' '+x[2]};
-const legend=()=>ENG.map(x=>x[1]+' '+x[2]).join(' &middot; ');
+const lnm=c=>(LANGS.find(x=>x[0]===c)||[0,c])[1];
 const CAP=()=>window.Capacitor&&Capacitor.Plugins||{};
-async function jget(url,txt){const H=CAP().CapacitorHttp;
- if(H){try{const r=await H.get(txt?{url,responseType:'text'}:{url});if(r.status>=200&&r.status<300)return txt||typeof r.data!=='string'?r.data:JSON.parse(r.data)}catch(e){}}
- const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return txt?r.text():r.json()}
+async function jget(url){const H=CAP().CapacitorHttp;
+ if(H){try{const r=await H.get({url});if(r.status>=200&&r.status<300)return typeof r.data==='string'?JSON.parse(r.data):r.data}catch(e){}}
+ const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 async function jpost(url,data,headers){const H=CAP().CapacitorHttp,hd=Object.assign({'Content-Type':'application/json'},headers||{});
  if(H){for(const body of [data,JSON.stringify(data)]){try{const r=await H.post({url,headers:hd,data:body});let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){}}
    if(r.status>=200&&r.status<300)return d;throw Object.assign(new Error((d&&d.error&&(d.error.message||d.error))||('HTTP '+r.status)),{http:r.status})}catch(e){if(e&&e.http)throw e}}}
  const r=await fetch(url,{method:'POST',headers:hd,body:JSON.stringify(data)}),d=await r.json().catch(()=>null);if(!r.ok)throw new Error((d&&d.error&&(d.error.message||d.error))||'HTTP '+r.status);return d}
-let msTok='',msExp=0;
-async function msToken(){if(msTok&&Date.now()<msExp)return msTok;let t=await jget('https://edge.microsoft.com/translate/auth',true);t=String(t).replace(/"/g,'').trim();if(t.length<50)throw new Error('Token Microsoft gagal');msTok=t;msExp=Date.now()+8*6e4;return t}
-async function msTr(t,tl){const tok=await msToken(),d=await jpost('https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to='+({'zh-CN':'zh-Hans'}[tl]||tl),[{Text:t}],{Authorization:'Bearer '+tok});if(!d||!d[0]||!d[0].translations)throw new Error('Microsoft gagal');return d[0].translations[0].text}
-async function gem(prompt){if(!cfg.gk)throw new Error('Kunci API Gemini belum diisi');
- const d=await jpost('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(cfg.gk),{contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.2}});
- const t=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts.map(p=>p.text||'').join('');if(!t)throw new Error((d&&d.error&&d.error.message)||'Gemini tidak membalas');return t.trim()}
-async function gemRetry(prompt,my){for(let a=0;;a++){try{return await gem(prompt)}catch(e){const m=String(e&&e.message||e);if(a>=3||!/429|quota|rate|exhaust|overload|unavailable|503/i.test(m))throw e;if(my&&$('trn'))$('trn').textContent='Menunggu batas gratis Gemini…';await new Promise(r=>setTimeout(r,7000*(a+1)));if(my&&my!==trK)throw new Error('dibatalkan')}}}
 const tcache=new Map();
 function chunks(t,max){const out=[];let c='';(t.match(/[^.!?…\n]+[.!?…]*["”’')\]]*\s*|\n+/g)||[t]).forEach(x=>{if((c+x).length>max&&c){out.push(c);c=''}c+=x;while(c.length>max){out.push(c.slice(0,max));c=c.slice(max)}});if(c.trim())out.push(c);return out}
-async function tr1(t,eng,tl){
- if(eng==='g'){const d=await jget('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+tl+'&dt=t&q='+encodeURIComponent(t));return d[0].map(x=>x[0]||'').join('')}
- if(eng==='m'){const d=await jget('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t)+'&langpair=Autodetect|'+tl),x=d.responseData&&d.responseData.translatedText;if(!x||(d.responseStatus&&d.responseStatus!=200))throw new Error(d.responseDetails||'MyMemory gagal');return x}
- if(eng==='c')return msTr(t,tl);
- if(eng==='d')return gemRetry('Terjemahkan teks berikut ke bahasa '+lnm(tl)+' secara natural dan pertahankan nama tokoh serta gaya narasi. Tulis hanya hasil terjemahan, tanpa penjelasan.\n\n'+t);
- throw new Error('Mesin tidak dikenal')}
-async function trans(t,eng,tl){const key=eng+'|'+tl+'|'+t;if(tcache.has(key))return tcache.get(key);const max={g:1500,m:450,c:4000,d:6000}[eng]||1000;let out='';
- for(const c of chunks(t,max)){out+=c.trim()?await tr1(c,eng,tl):c}tcache.set(key,out);return out}
+async function trans(t,tl){const key=tl+'|'+t;if(tcache.has(key))return tcache.get(key);let out='';
+ for(const c of chunks(t,1500)){if(!c.trim()){out+=c;continue}const d=await jget('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+tl+'&dt=t&q='+encodeURIComponent(c));out+=d[0].map(x=>x[0]||'').join('')}
+ tcache.set(key,out);return out}
 async function copyT(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(x){return false}}}
 async function openLink(u){const L=CAP().AppLauncher;try{L?await L.openUrl({url:u}):window.open(u)}catch(e){toast('Gagal membuka tautan')}}
 function langSheet(cb){sheet('<div style="font-weight:600;margin-bottom:10px">Bahasa tujuan</div>'+LANGS.map(x=>`<button class="chip ${x[0]===cfg.tl?'on':''}" data-l="${x[0]}">${x[1]}</button>`).join(''));$('shc').onclick=e=>{const b=e.target.closest('[data-l]');if(b)cb(b.dataset.l)}}
-const keyBox=()=>`<div class="lb">Kunci API Gemini (gratis)</div><input class="sh-in" id="gki" type="password" placeholder="${cfg.gk?'Tersimpan. Ketik untuk mengganti':'Tempel kunci di sini'}" autocomplete="off" style="margin-bottom:8px"><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div class="lb" style="margin-top:6px">Gratis dari Google AI Studio (aistudio.google.com/apikey), umumnya tanpa kartu kredit, dengan batas pemakaian harian.</div>`;
-function keyAct(b,after){if(b.id==='gkl'){openLink('https://aistudio.google.com/apikey');return true}if(b.id==='gks'){const v=($('gki').value||'').trim();if(v){cfg.gk=v;applyCfg();toast('Kunci disimpan');after()}else toast('Kunci masih kosong');return true}return false}
 let trTk=0,trK=0;
-function trSheet(text,eng,tl){eng=eng||cfg.te;tl=tl||cfg.tl;cfg.te=eng;cfg.tl=tl;applyCfg();const my=++trTk,pv=text.length>400?text.slice(0,400)+'…':text;
- sheet(`<div class="lb">Asli</div><div class="axq">${esc(pv)}</div><div class="lb">Terjemahan</div><div class="axq big" id="tro">Menerjemahkan…</div><div class="lb">Mesin</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===eng?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${legend()}</div>${eng==='d'?keyBox():''}<div class="lrow"><span>Bahasa tujuan</span><button class="lbtn" id="tlg">${esc(lnm(tl))} &#9662;</button></div>`);
- $('shc').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(keyAct(b,()=>trSheet(text,eng,tl)))return;
-  if(b.dataset.e)trSheet(text,b.dataset.e,tl);
-  else if(b.id==='tlg')langSheet(c=>trSheet(text,eng,c))};
- if(eng==='d'&&!cfg.gk){$('tro').textContent='Isi kunci API Gemini di bawah dulu.';return}
- trans(text,eng,tl).then(r=>{if(my===trTk&&$('tro'))$('tro').textContent=r}).catch(e=>{if(my===trTk&&$('tro'))$('tro').textContent='Gagal: '+(e&&e.message||e)+'. Coba mesin lain.'})}
-async function transChapter(){const eng=cfg.te,tl=cfg.tl;if(eng==='d'&&!cfg.gk){toast('Isi kunci API Gemini dulu');return}
+function trSheet(text,tl){tl=tl||cfg.tl;cfg.tl=tl;applyCfg();const my=++trTk,pv=text.length>400?text.slice(0,400)+'…':text;
+ sheet(`<div class="lb">Asli</div><div class="axq">${esc(pv)}</div><div class="lb">Terjemahan &middot; Google Translate</div><div class="axq big" id="tro">Menerjemahkan…</div><div class="lrow"><span>Bahasa tujuan</span><button class="lbtn" id="tlg">${esc(lnm(tl))} &#9662;</button></div>`);
+ $('shc').onclick=e=>{const b=e.target.closest('button');if(b&&b.id==='tlg')langSheet(c=>trSheet(text,c))};
+ trans(text,tl).then(r=>{if(my===trTk&&$('tro'))$('tro').textContent=r}).catch(e=>{if(my===trTk&&$('tro'))$('tro').textContent='Gagal: '+(e&&e.message||e)+'. Periksa koneksi internet.'})}
+async function transChapter(){const tl=cfg.tl;
  const my=++trK,bl=blocks().filter(b=>!(b.nextElementSibling&&b.nextElementSibling.classList.contains('tr'))&&/\p{L}/u.test(b.textContent)),n=bl.length;if(!n){toast('Bab ini sudah diterjemahkan');return}
  setMenu(false);const st=$('trs');let done=0;const upd=()=>{$('trn').textContent=`Menerjemahkan ${done}/${n}`};upd();st.style.display='flex';
  $('trx').onclick=()=>{trK++;st.style.display='none'};
  const put=(el,t)=>{const d=document.createElement('div');d.className='tr';d.textContent=t;el.after(d)},nt=el=>el.textContent.replace(/\s+/g,' ').trim();
- try{
-  if(eng==='d'){const g=[];let cur=[],len=0;bl.forEach(el=>{const t=nt(el);if(len+t.length>3500&&cur.length){g.push(cur);cur=[];len=0}cur.push({el,t});len+=t.length});if(cur.length)g.push(cur);
-   for(const grp of g){if(my!==trK)return;
-    const out=await gemRetry(`Terjemahkan setiap paragraf bertanda [[n]] di bawah ke bahasa ${lnm(tl)} secara natural dan pertahankan nama tokoh serta gaya narasi. Tulis hasil dengan penanda [[n]] yang sama di awal tiap paragraf, satu paragraf per penanda, tanpa penjelasan.\n\n`+grp.map((x,i)=>`[[${i+1}]] ${x.t}`).join('\n\n'),my);
-    if(my!==trK)return;const pr=out.split(/\[\[(\d+)\]\]/),mp={};for(let i=1;i<pr.length;i+=2)mp[+pr[i]]=pr[i+1].trim();
-    grp.forEach((x,i)=>{if(mp[i+1])put(x.el,mp[i+1])});done+=grp.length;upd()}}
-  else{const q=bl.slice(),pool=async()=>{while(q.length&&my===trK){const el=q.shift(),r=await trans(nt(el),eng,tl);if(my!==trK)return;put(el,r);done++;upd()}};await Promise.all([pool(),pool(),pool()])}
- }catch(e){if(my===trK){trK++;st.style.display='none';toast('Terjemahan gagal: '+(e&&e.message||e)+'. Coba mesin lain.')}return}
+ try{const q=bl.slice(),pool=async()=>{while(q.length&&my===trK){const el=q.shift(),r=await trans(nt(el),tl);if(my!==trK)return;put(el,r);done++;upd()}};await Promise.all([pool(),pool(),pool()])}
+ catch(e){if(my===trK){trK++;st.style.display='none';toast('Terjemahan gagal: '+(e&&e.message||e))}return}
  if(my===trK){st.style.display='none';toast('Bab selesai diterjemahkan')}}
 function aiPanel(p){const has=!!C.querySelector('.tr'),hid=C.classList.contains('hidetr');
- p.innerHTML=`<div class="lrow" style="margin-top:0"><span>Bahasa tujuan</span><button class="lbtn" data-a="lg">${esc(lnm(cfg.tl))} &#9662;</button></div><button class="axp" data-a="tb"><span>Terjemahkan bab ini<small>${esc(enm(cfg.te))} &middot; muncul di bawah tiap paragraf</small></span>&rsaquo;</button>${has?`<div class="seg" style="margin:0 0 8px"><button style="flex:1 1 0" data-a="th">${hid?'Tampilkan':'Sembunyikan'}</button><button style="flex:1 1 0" data-a="tx">Hapus terjemahan</button></div>`:''}<button class="axo" data-a="ai"><span>Tanya AI tentang bab ini<small>Claude, ChatGPT atau Gemini</small></span>&rsaquo;</button><div class="lb">Mesin terjemahan</div><div class="seg">${ENG.map(x=>`<button style="flex:1 1 0" data-e="${x[0]}" class="${x[0]===cfg.te?'on':''}">${x[1]}</button>`).join('')}</div><div class="lb" style="margin-top:6px">${legend()}</div>${cfg.te==='d'?keyBox():''}`;
- p.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(keyAct(b,()=>aiPanel(p)))return;if(b.dataset.e){cfg.te=b.dataset.e;applyCfg();aiPanel(p);return}const a=b.dataset.a;
+ p.innerHTML=`<div class="lrow" style="margin-top:0"><span>Bahasa tujuan</span><button class="lbtn" data-a="lg">${esc(lnm(cfg.tl))} &#9662;</button></div><button class="axp" data-a="tb"><span>Terjemahkan bab ini<small>Google Translate &middot; muncul di bawah tiap paragraf</small></span>&rsaquo;</button>${has?`<div class="seg" style="margin:0 0 8px"><button style="flex:1 1 0" data-a="th">${hid?'Tampilkan':'Sembunyikan'}</button><button style="flex:1 1 0" data-a="tx">Hapus terjemahan</button></div>`:''}<button class="axo" data-a="ai"><span>Tanya AI tentang bab ini<small>Claude, ChatGPT atau Gemini</small></span>&rsaquo;</button>`;
+ p.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   if(a==='tb'){closeP();transChapter()}
   else if(a==='th'){C.classList.toggle('hidetr');aiPanel(p)}
   else if(a==='tx'){C.querySelectorAll('.tr').forEach(x=>x.remove());aiPanel(p)}
@@ -799,6 +776,37 @@ function aiSheet(text,kind){const IN=[['Jelaskan maksud teks ini','Jelaskan'],['
  $('shc').onclick=e=>{const c=e.target.closest('[data-i]'),k=e.target.closest('[data-k]');
   if(c){ins=IN[+c.dataset.i][0];$('shc').querySelectorAll('#aic .chip').forEach(x=>x.classList.toggle('on',x===c))}
   else if(k)goAI(k.dataset.k,mk())}}
+// ---- Gemini TTS (mesin suara alternatif)
+const GV=[['Kore','Firm'],['Puck','Upbeat'],['Zephyr','Bright'],['Charon','Informative'],['Fenrir','Excitable'],['Leda','Youthful'],['Orus','Firm'],['Aoede','Breezy'],['Callirrhoe','Easy-going'],['Autonoe','Bright'],['Enceladus','Breathy'],['Iapetus','Clear'],['Umbriel','Easy-going'],['Algieba','Smooth'],['Despina','Smooth'],['Erinome','Clear'],['Algenib','Gravelly'],['Rasalgethi','Informative'],['Laomedeia','Upbeat'],['Achernar','Soft'],['Alnilam','Firm'],['Schedar','Even'],['Gacrux','Mature'],['Pulcherrima','Forward'],['Achird','Friendly'],['Zubenelgenubi','Casual'],['Vindemiatrix','Gentle'],['Sadachbia','Lively'],['Sadaltager','Knowledgeable'],['Sulafat','Warm']];
+const GA=new Audio(),gemCache=new Map();let gemFails=0,gemUn=false;GA.preservesPitch=true;
+document.addEventListener('pointerdown',()=>{if(gemUn)return;gemUn=true;try{GA.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';const p=GA.play();p&&p.catch&&p.catch(()=>{})}catch(e){}},{capture:true});
+function gemStop(){try{GA.onended=GA.onerror=GA.ontimeupdate=null;GA.pause()}catch(e){}}
+function wavUrl(b64,mime){const bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);let by=u;
+ if(!(u[0]===82&&u[1]===73&&u[2]===70&&u[3]===70)){const rm=/rate=(\d+)/i.exec(mime||''),sr=rm?+rm[1]:24000,h=new ArrayBuffer(44),v=new DataView(h),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);by=new Uint8Array(44+n);by.set(new Uint8Array(h),0);by.set(u,44)}
+ return URL.createObjectURL(new Blob([by],{type:'audio/wav'}))}
+function gemReq(t){const mdl=cfg.gm||'gemini-3.8-flash-tts',k=mdl+'|'+(cfg.gv||'Kore')+'|'+t;if(gemCache.has(k))return gemCache.get(k);
+ const p=(async()=>{if(!cfg.gk)throw new Error('Kunci API Gemini belum diisi');
+  const body={contents:[{role:'user',parts:[{text:t}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:cfg.gv||'Kore'}}}};let d;
+  for(let a=0;;a++){try{d=await jpost('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent',body,{'x-goog-api-key':cfg.gk});break}catch(e){const m=String(e&&e.message||e);if(a>=2||!/429|quota|rate|exhaust|overload|unavailable|50\d/i.test(m))throw e;await slp(2500*(a+1))}}
+  const pt=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0],b=pt&&pt.inlineData&&pt.inlineData.data;
+  if(!b)throw new Error((d&&d.error&&d.error.message)||'Gemini tidak mengirim audio');return wavUrl(b,pt.inlineData.mimeType)})();
+ gemCache.set(k,p);p.catch(()=>gemCache.delete(k));if(gemCache.size>10){gemCache.delete(gemCache.keys().next().value)}return p}
+function gemPlay(url,onTime){return new Promise(res=>{gemStop();GA.src=url;GA.playbackRate=cfg.rate;GA.onended=()=>res(true);GA.onerror=()=>res(false);if(onTime)GA.ontimeupdate=()=>onTime(GA.currentTime,GA.duration);const p=GA.play();if(p&&p.catch)p.catch(()=>res(false))})}
+function gemPre(i){if(cfg.eng!=='gem'||!cfg.gk)return;const bl=blocks(),el=bl[i];if(!el)return;const t=sents(sentMap(el).s).map(x=>applyRules(x.t)).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(' ');if(t)gemReq(t).catch(()=>{})}
+async function gemBlock(ss,si,my,i){
+ const parts=[],idx=[];for(let k=si;k<ss.length;k++){const t=applyRules(ss[k].t);if(/[\p{L}\p{N}]/u.test(t)){parts.push(t);idx.push(k)}}
+ if(!parts.length)return true;
+ let url;try{gemPre(i+1);tS=idx[0];mark(idx[0]);url=await gemReq(parts.join(' '));gemFails=0}
+ catch(e){if(my!==tok)return false;if(gemFails++===0)toast('Gemini gagal: '+(e&&e.message||e)+'. Memakai suara HP.');
+  for(const k of idx){if(my!==tok)return false;tS=k;mark(k);if(!await utterDev(chunk(applyRules(ss[k].t)),my))return false}return true}
+ if(my!==tok)return false;
+ const w=parts.map(p=>p.length+8),tot=w.reduce((x,y)=>x+y,0);let last=-1;
+ const ok=await gemPlay(url,(t,d)=>{if(!(d>0))return;const f=t/d*tot;let acc=0,k=0;for(;k<w.length;k++){acc+=w[k];if(f<acc)break}k=Math.min(k,w.length-1);if(k!==last){last=k;tS=idx[k];mark(idx[k])}});
+ return ok&&my===tok}
+async function gemUtter(parts,my){try{const url=await gemReq(parts.join(' '));if(my!==tok)return false;return await gemPlay(url)&&my===tok}catch(e){if(my===tok)toast('Gemini gagal: '+(e&&e.message||e));return false}}
+async function utter(parts,my){return cfg.eng==='gem'?gemUtter(parts,my):utterDev(parts,my)}
+function gemUI(){return `<div class="lb">Model</div>${sg('gm',[['3.8 Flash','gemini-3.8-flash-tts'],['3.8 Flash-Lite','gemini-3.8-flash-lite-tts']],cfg.gm||'gemini-3.8-flash-tts')}<div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Flash: kualitas tertinggi. Flash-Lite: lebih cepat dan lebih hemat kuota.</div><div class="lb">Kunci API Gemini</div><input class="sh-in" id="gki" type="password" placeholder="${cfg.gk?'Tersimpan. Ketik untuk mengganti':'Tempel kunci di sini'}" autocomplete="off" style="margin-bottom:8px"><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Kunci dari aistudio.google.com/apikey. Ada jatah gratis dengan batas pemakaian. Di jatah gratis, teks yang dikirim dapat dipakai Google untuk meningkatkan produknya. Butuh internet.</div><div class="lb">Suara</div><div class="vl">${GV.map(x=>`<div class="vr" data-gv="${x[0]}"><span>${x[0]}<small>${x[1]}</small></span><span class="rb ${(cfg.gv||'Kore')===x[0]?'on':''}">${(cfg.gv||'Kore')===x[0]?CHK2:''}</span></div>`).join('')}</div>`}
 let selTxt='';
 document.addEventListener('selectionchange',()=>{const g=getSelection();let t='';if(g&&!g.isCollapsed&&R.style.display==='block'&&g.anchorNode&&C.contains(g.anchorNode))t=g.toString().trim();if(t)selTxt=t;$('sel').style.display=t?'flex':'none'});
 $('sel').addEventListener('pointerdown',e=>e.preventDefault());
