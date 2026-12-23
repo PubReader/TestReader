@@ -19,7 +19,7 @@ jobs:
       - name: Siapkan proyek
         run: |
           npm init -y
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor/app@7 @capacitor-community/text-to-speech@6 jszip --legacy-peer-deps
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor/app@7 @capacitor/share@7 @capacitor-community/text-to-speech@6 jszip --legacy-peer-deps
           mkdir www
           cp index.html www/index.html
           cp node_modules/jszip/dist/jszip.min.js www/
@@ -35,6 +35,8 @@ jobs:
           const add='<intent-filter>'+c+d+'<data android:mimeType="application/epub+zip"/></intent-filter>'
                   +'<intent-filter>'+c+d+'<data android:mimeType="application/octet-stream"/><data android:pathPattern=".*\\\\.epub"/></intent-filter>'
                   +'<intent-filter>'+c+d+'<data android:mimeType="*/*"/><data android:pathPattern=".*\\\\.epub"/></intent-filter>';
+          const pk='<package android:name="com.anthropic.claude"/><package android:name="com.openai.chatgpt"/><package android:name="com.google.android.apps.bard"/>';
+          m=m.includes('<queries>')?m.replace('<queries>','<queries>'+pk):m.replace('<application','<queries>'+pk+'</queries><application');
           m=m.replace('</activity>',add+'</activity>');fs.writeFileSync(f,m);
           FIXJS
           node /tmp/fixman.js
