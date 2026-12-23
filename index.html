@@ -360,7 +360,7 @@ function ttsPanel(v){
   const gr={};nv.forEach(x=>{(gr[lcode(x)]=gr[lcode(x)]||[]).push(x)});
   const cv=nv.find(x=>x.key===cfg.voice),cc=cv?lcode(cv):'';
   const cs=Object.keys(gr).sort((a,b)=>(a==='id'?-1:b==='id'?1:0)||lname(a).localeCompare(lname(b)));
-  p.innerHTML=hd('Audio','main')+`<div class="lb">Mesin suara</div>${sg('eng',[['Suara HP','dev'],['Gemini','gem']],cfg.eng||'dev')}<div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}">${cfg.eng==='gem'?'':'<div class="lb">Bahasa</div>'}`+(cfg.eng==='gem'?gemUI():cs.length?`<div class="vl">${cs.map(c=>`<div class="vr" data-g="voices" data-l="${c}"><span>${esc(lname(c))}<small>${gr[c].length} suara${c===cc?' &middot; sedang dipakai':''}</small></span><span class="vi">${c===cc?CHK:''}${ARW}</span></div>`).join('')}</div>`:'<div class="vl"><div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div></div>');
+  p.innerHTML=hd('Audio','main')+`<div class="lb">Mesin suara</div>${sg('eng',[['Suara HP','dev'],['Edge','edge']],cfg.eng||'dev')}<div class="lb">Kecepatan <b id="rv">${cfg.rate}x</b></div><input type="range" id="rr" min="0.5" max="2" step="0.1" value="${cfg.rate}">${cfg.eng==='edge'?'':'<div class="lb">Bahasa</div>'}`+(cfg.eng==='edge'?edUI():cs.length?`<div class="vl">${cs.map(c=>`<div class="vr" data-g="voices" data-l="${c}"><span>${esc(lname(c))}<small>${gr[c].length} suara${c===cc?' &middot; sedang dipakai':''}</small></span><span class="vi">${c===cc?CHK:''}${ARW}</span></div>`).join('')}</div>`:'<div class="vl"><div class="vr" style="color:var(--mut)">Suara belum tersedia. Pasang Google Text-to-speech di Setelan HP.</div></div>');
   $('rr').oninput=e=>{cfg.rate=+e.target.value;$('rv').textContent=cfg.rate+'x';applyCfg();GA.playbackRate=cfg.rate};$('rr').onchange=()=>tOn&&tI>=0&&speak(tI,tS)}
  else if(v==='voices'){
   const l=nv.filter(x=>lcode(x)===vlang).sort((a,b)=>vlab(a).localeCompare(vlab(b))||(b.loc-a.loc));
@@ -374,11 +374,9 @@ function ttsPanel(v){
   const s=e.target.closest('[data-s]');if(s){const a=s.dataset.s,x=s.dataset.v;
    if(a==='tm'){if(x==='c'){cfg.tmk='c';cfg.tmr=cfg.tmr||15}else{cfg.tmk='';cfg.tmr=+x}applyCfg();if(tOn)armT()}
    if(a==='bg'){cfg.bg=x==='true';applyCfg()}
-   if(a==='eng'||a==='gm'){if(a==='eng')cfg.eng=x;else cfg.gm=x;applyCfg();ttsPanel('audio');if(tOn&&tI>=0)speak(tI,tS);return}
+   if(a==='eng'){cfg.eng=x;applyCfg();ttsPanel('audio');if(tOn&&tI>=0)speak(tI,tS);return}
    return ttsPanel('opt')}
-  if(e.target.id==='gkl'){openLink('https://aistudio.google.com/apikey');return}
-  if(e.target.id==='gks'){const v=($('gki').value||'').trim();if(v){cfg.gk=v;applyCfg();toast('Kunci disimpan');ttsPanel('audio')}else toast('Kunci masih kosong');return}
-  const gv=e.target.closest('[data-gv]');if(gv){cfg.gv=gv.dataset.gv;applyCfg();ttsPanel('audio');tOn&&tI>=0?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
+  const gv=e.target.closest('[data-gv]');if(gv){cfg.ev=gv.dataset.gv;applyCfg();ttsPanel('audio');tOn&&tI>=0?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
   const r=e.target.closest('[data-vk]');if(r){cfg.voice=r.dataset.vk;applyCfg();ttsPanel('voices');tOn&&tI>=0?speak(tI,tS):say('Halo, ini suara untuk membaca buku.');return}
   if(e.target.closest('#rl')){stopT();rulesSheet()}};
  p.scrollTop=st}
@@ -412,7 +410,7 @@ function ask(t){enterTTS();const top=S.getBoundingClientRect().top,bl=blocks(),v
  dlg('Lanjut dari mana?',`Terakhir: <b>${lbl(t.c,t.i)}</b><br>Layar: <b>${lbl(c,inCh(c).indexOf(bl[vi]))}</b>`,[['Dari layar ini',()=>speak(vi),1],['Bacaan terakhir',()=>goLast(t,true)]])}
 // suara
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
-function halt(){gemStop();try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
+function halt(){edStop();try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
 const tparm=(p,q)=>{const v=nv.find(x=>x.key===cfg.voice);return{text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:q}};
 let tfail=0;const slp=ms=>new Promise(r=>setTimeout(r,ms));
 async function utterDev(parts,my){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
@@ -448,7 +446,7 @@ function speak(i,si=0){
  if(i>=bl.length){if(mode()==='all'){const sc=C.querySelectorAll('section[data-ci]'),l=sc.length?+sc[sc.length-1].dataset.ci:ci;if(l<B.spine.length-1){const t=tok;addSec(l+1,false).then(()=>{if(t===tok)speak(i)})}else stopT();return}if(ci<B.spine.length-1){const t=tok;load(ci+1).then(()=>{S.scrollTop=0;if(t===tok){tI=-1;speak(0)}})}else stopT();return}
  if(!tOn)armT();tOn=true;tI=i;tS=si;tIcon();info();
  const el=bl[i],my=tok,m=sentMap(el),ss=sents(m.s);cur={el,map:m.map,ss};
- (async()=>{if(si===0&&el.previousElementSibling&&el.previousElementSibling.classList.contains('sb')){await new Promise(r=>setTimeout(r,800));if(my!==tok)return}if(cfg.eng==='gem'){const ok=await gemBlock(ss,si,my,i);if(ok&&my===tok&&tOn){if(tEnd&&Date.now()>=tEnd){timeUp();return}speak(i+1)}return}for(let k=si;k<ss.length;k++){if(my!==tok)return;tS=k;mark(k);const t=applyRules(ss[k].t);if(!/[\p{L}\p{N}]/u.test(t))continue;if(!await utter(chunk(t),my))return;if(tEnd&&Date.now()>=tEnd){timeUp();return}}
+ (async()=>{if(si===0&&el.previousElementSibling&&el.previousElementSibling.classList.contains('sb')){await new Promise(r=>setTimeout(r,800));if(my!==tok)return}if(cfg.eng==='edge'){const ok=await edBlock(ss,si,my,i);if(ok&&my===tok&&tOn){if(tEnd&&Date.now()>=tEnd){timeUp();return}speak(i+1)}return}for(let k=si;k<ss.length;k++){if(my!==tok)return;tS=k;mark(k);const t=applyRules(ss[k].t);if(!/[\p{L}\p{N}]/u.test(t))continue;if(!await utter(chunk(t),my))return;if(tEnd&&Date.now()>=tEnd){timeUp();return}}
   if(my===tok&&tOn)speak(i+1)})();
 }
 // lanjut baca saat layar mati / keluar aplikasi: antrekan sisa kalimat ke mesin TTS
@@ -461,7 +459,7 @@ function bgBack(){if(!bg)return;setTimeout(()=>{const o=bg;if(!o)return;bg=null;
  if(tEnd&&Date.now()>=tEnd){timeUp();return}
  if(!o.items.length||o.done){speak((o.items.length?o.items[o.items.length-1].b:tI)+1);return}
  const it=o.items[Math.min(o.pos,o.items.length-1)];speak(it.b,it.k)},350)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tOn||bg)return;if(cfg.eng==='gem'){cfg.bg||stopT();return}cfg.bg&&NT()?bgStart():stopT()}else{bgBack();imm()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tOn||bg)return;if(cfg.eng==='edge'){cfg.bg||stopT();return}cfg.bg&&NT()?bgStart():stopT()}else{bgBack();imm()}});
 // ---------- mode layar, immersive, notifikasi media
 function imm(){const on=R.style.display==='block'&&!menu&&!pan&&!cpOpen&&!dlgOpen&&!spOpen&&!bsPick;if(window.PubNative){try{PubNative.immersive(on)}catch(e){}}else sbar(!on)}
 function pageStep(d){const m=mode();
@@ -719,7 +717,7 @@ function bsSheet(){const st=$('shc')?$('shc').scrollTop:0,L=brs().slice().sort((
 loadVoices();
 draw();
 (async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw();window.__rdy=1})();
-// ---------- pencahayaan, terjemah (Google), tanya AI, Gemini TTS
+// ---------- pencahayaan, terjemah (Google), tanya AI, Edge TTS
 function dimApply(){const d=$('dim');if(!d)return;d.style.opacity=((100-(cfg.br||100))/100*.9).toFixed(3);const r=$('brs');if(r&&+r.value!==cfg.br)r.value=cfg.br}
 $('brs').oninput=e=>{cfg.br=+e.target.value;dimApply();ls.set('cfg',cfg)};dimApply();
 const LANGS=[['id','Indonesia'],['en','Inggris'],['ja','Jepang'],['ko','Korea'],['zh-CN','Mandarin'],['es','Spanyol'],['fr','Prancis'],['de','Jerman'],['ar','Arab'],['ru','Rusia'],['pt','Portugis'],['tr','Turki'],['hi','Hindi'],['th','Thai'],['ms','Melayu']];
@@ -776,37 +774,42 @@ function aiSheet(text,kind){const IN=[['Jelaskan maksud teks ini','Jelaskan'],['
  $('shc').onclick=e=>{const c=e.target.closest('[data-i]'),k=e.target.closest('[data-k]');
   if(c){ins=IN[+c.dataset.i][0];$('shc').querySelectorAll('#aic .chip').forEach(x=>x.classList.toggle('on',x===c))}
   else if(k)goAI(k.dataset.k,mk())}}
-// ---- Gemini TTS (mesin suara alternatif)
-const GV=[['Kore','Firm'],['Puck','Upbeat'],['Zephyr','Bright'],['Charon','Informative'],['Fenrir','Excitable'],['Leda','Youthful'],['Orus','Firm'],['Aoede','Breezy'],['Callirrhoe','Easy-going'],['Autonoe','Bright'],['Enceladus','Breathy'],['Iapetus','Clear'],['Umbriel','Easy-going'],['Algieba','Smooth'],['Despina','Smooth'],['Erinome','Clear'],['Algenib','Gravelly'],['Rasalgethi','Informative'],['Laomedeia','Upbeat'],['Achernar','Soft'],['Alnilam','Firm'],['Schedar','Even'],['Gacrux','Mature'],['Pulcherrima','Forward'],['Achird','Friendly'],['Zubenelgenubi','Casual'],['Vindemiatrix','Gentle'],['Sadachbia','Lively'],['Sadaltager','Knowledgeable'],['Sulafat','Warm']];
-const GA=new Audio(),gemCache=new Map();let gemFails=0,gemUn=false;GA.preservesPitch=true;
-document.addEventListener('pointerdown',()=>{if(gemUn)return;gemUn=true;try{GA.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';const p=GA.play();p&&p.catch&&p.catch(()=>{})}catch(e){}},{capture:true});
-function gemStop(){try{GA.onended=GA.onerror=GA.ontimeupdate=null;GA.pause()}catch(e){}}
-function wavUrl(b64,mime){const bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);let by=u;
- if(!(u[0]===82&&u[1]===73&&u[2]===70&&u[3]===70)){const rm=/rate=(\d+)/i.exec(mime||''),sr=rm?+rm[1]:24000,h=new ArrayBuffer(44),v=new DataView(h),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
-  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n,true);by=new Uint8Array(44+n);by.set(new Uint8Array(h),0);by.set(u,44)}
- return URL.createObjectURL(new Blob([by],{type:'audio/wav'}))}
-function gemReq(t){const mdl=cfg.gm||'gemini-3.8-flash-tts',k=mdl+'|'+(cfg.gv||'Kore')+'|'+t;if(gemCache.has(k))return gemCache.get(k);
- const p=(async()=>{if(!cfg.gk)throw new Error('Kunci API Gemini belum diisi');
-  const body={contents:[{role:'user',parts:[{text:t}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:cfg.gv||'Kore'}}}};let d;
-  for(let a=0;;a++){try{d=await jpost('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent',body,{'x-goog-api-key':cfg.gk});break}catch(e){const m=String(e&&e.message||e);if(a>=2||!/429|quota|rate|exhaust|overload|unavailable|50\d/i.test(m))throw e;await slp(2500*(a+1))}}
-  const pt=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0],b=pt&&pt.inlineData&&pt.inlineData.data;
-  if(!b)throw new Error((d&&d.error&&d.error.message)||'Gemini tidak mengirim audio');return wavUrl(b,pt.inlineData.mimeType)})();
- gemCache.set(k,p);p.catch(()=>gemCache.delete(k));if(gemCache.size>10){gemCache.delete(gemCache.keys().next().value)}return p}
-function gemPlay(url,onTime){return new Promise(res=>{gemStop();GA.src=url;GA.playbackRate=cfg.rate;GA.onended=()=>res(true);GA.onerror=()=>res(false);if(onTime)GA.ontimeupdate=()=>onTime(GA.currentTime,GA.duration);const p=GA.play();if(p&&p.catch)p.catch(()=>res(false))})}
-function gemPre(i){if(cfg.eng!=='gem'||!cfg.gk)return;const bl=blocks(),el=bl[i];if(!el)return;const t=sents(sentMap(el).s).map(x=>applyRules(x.t)).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(' ');if(t)gemReq(t).catch(()=>{})}
-async function gemBlock(ss,si,my,i){
+// ---- Edge TTS (mesin suara alternatif)
+const GA=new Audio(),edCache=new Map();let edFails=0,edUn=false;GA.preservesPitch=true;
+document.addEventListener('pointerdown',()=>{if(edUn)return;edUn=true;try{GA.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';const p=GA.play();p&&p.catch&&p.catch(()=>{})}catch(e){}},{capture:true});
+function edStop(){try{GA.onended=GA.onerror=GA.ontimeupdate=null;GA.pause()}catch(e){}}
+const EV=[['id-ID-GadisNeural','Gadis','Indonesia, perempuan'],['id-ID-ArdiNeural','Ardi','Indonesia, laki-laki'],['en-US-AvaMultilingualNeural','Ava','Multibahasa, perempuan'],['en-US-AndrewMultilingualNeural','Andrew','Multibahasa, laki-laki']];
+const ET='6A5AA1D4EAFF4E9FB37E23D68491D6F4',EVER='1-159.0.4402.55';
+const hex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+async function edgeGec(){let t=Math.floor(Date.now()/1000)+11644473600;t-=t%300;const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t+'0000000'+ET));return Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
+async function edgeSynth(text,voice){const id=hex(16),url='wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key='+ET+'&Sec-MS-GEC='+await edgeGec()+'&Sec-MS-GEC-Version='+EVER+'&ConnectionId='+id;
+ const x=text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,' ').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ return new Promise((ok,no)=>{const ws=new WebSocket(url),out=[];let done=false;ws.binaryType='arraybuffer';
+  const end=err=>{if(done)return;done=true;clearTimeout(to);try{ws.close()}catch(e){}if(err)no(new Error(err));else ok(URL.createObjectURL(new Blob(out,{type:'audio/mpeg'})))};
+  const to=setTimeout(()=>end('Edge TTS terlalu lama'),20000);
+  ws.onopen=()=>{const d=new Date().toString();
+   ws.send('X-Timestamp:'+d+'\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":false,"wordBoundaryEnabled":false},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}');
+   ws.send('X-RequestId:'+id+'\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:'+d+'\r\nPath:ssml\r\n\r\n<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="id-ID"><voice name="'+voice+'">'+x+'</voice></speak>')};
+  ws.onmessage=e=>{if(typeof e.data==='string'){if(e.data.includes('Path:turn.end'))end(out.length?'':'Edge TTS tidak mengirim audio');return}
+   const u=new Uint8Array(e.data),n=(u[0]<<8)|u[1];if(u.length>n+2&&new TextDecoder().decode(u.subarray(2,2+n)).includes('Path:audio'))out.push(u.slice(n+2))};
+  ws.onerror=()=>end('Edge TTS menolak koneksi (buka di browser Microsoft Edge)');ws.onclose=()=>end('Koneksi Edge TTS terputus')})}
+function edReq(t){const v=cfg.ev||EV[0][0],k=v+'|'+t;if(edCache.has(k))return edCache.get(k);
+ const p=edgeSynth(t,v);edCache.set(k,p);p.catch(()=>edCache.delete(k));if(edCache.size>10){edCache.delete(edCache.keys().next().value)}return p}
+function edPlay(url,onTime){return new Promise(res=>{edStop();GA.src=url;GA.playbackRate=cfg.rate;GA.onended=()=>res(true);GA.onerror=()=>res(false);if(onTime)GA.ontimeupdate=()=>onTime(GA.currentTime,GA.duration);const p=GA.play();if(p&&p.catch)p.catch(()=>res(false))})}
+function edPre(i){if(cfg.eng!=='edge')return;const bl=blocks(),el=bl[i];if(!el)return;const t=sents(sentMap(el).s).map(x=>applyRules(x.t)).filter(x=>/[\p{L}\p{N}]/u.test(x)).join(' ');if(t)edReq(t).catch(()=>{})}
+async function edBlock(ss,si,my,i){
  const parts=[],idx=[];for(let k=si;k<ss.length;k++){const t=applyRules(ss[k].t);if(/[\p{L}\p{N}]/u.test(t)){parts.push(t);idx.push(k)}}
  if(!parts.length)return true;
- let url;try{gemPre(i+1);tS=idx[0];mark(idx[0]);url=await gemReq(parts.join(' '));gemFails=0}
- catch(e){if(my!==tok)return false;if(gemFails++===0)toast('Gemini gagal: '+(e&&e.message||e)+'. Memakai suara HP.');
+ let url;try{edPre(i+1);edPre(i+2);tS=idx[0];mark(idx[0]);url=await edReq(parts.join(' '));edFails=0}
+ catch(e){if(my!==tok)return false;if(edFails++===0)toast('Edge TTS gagal: '+(e&&e.message||e)+'. Memakai suara HP.');
   for(const k of idx){if(my!==tok)return false;tS=k;mark(k);if(!await utterDev(chunk(applyRules(ss[k].t)),my))return false}return true}
  if(my!==tok)return false;
  const w=parts.map(p=>p.length+8),tot=w.reduce((x,y)=>x+y,0);let last=-1;
- const ok=await gemPlay(url,(t,d)=>{if(!(d>0))return;const f=t/d*tot;let acc=0,k=0;for(;k<w.length;k++){acc+=w[k];if(f<acc)break}k=Math.min(k,w.length-1);if(k!==last){last=k;tS=idx[k];mark(idx[k])}});
+ const ok=await edPlay(url,(t,d)=>{if(!(d>0))return;const f=t/d*tot;let acc=0,k=0;for(;k<w.length;k++){acc+=w[k];if(f<acc)break}k=Math.min(k,w.length-1);if(k!==last){last=k;tS=idx[k];mark(idx[k])}});
  return ok&&my===tok}
-async function gemUtter(parts,my){try{const url=await gemReq(parts.join(' '));if(my!==tok)return false;return await gemPlay(url)&&my===tok}catch(e){if(my===tok)toast('Gemini gagal: '+(e&&e.message||e));return false}}
-async function utter(parts,my){return cfg.eng==='gem'?gemUtter(parts,my):utterDev(parts,my)}
-function gemUI(){return `<div class="lb">Model</div>${sg('gm',[['3.8 Flash','gemini-3.8-flash-tts'],['3.8 Flash-Lite','gemini-3.8-flash-lite-tts']],cfg.gm||'gemini-3.8-flash-tts')}<div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Flash: kualitas tertinggi. Flash-Lite: lebih cepat dan lebih hemat kuota.</div><div class="lb">Kunci API Gemini</div><input class="sh-in" id="gki" type="text" value="${esc(cfg.gk||'')}" placeholder="Tempel kunci di sini" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:6px"><div style="color:${cfg.gk?'var(--acc)':'var(--mut)'};font-size:12.5px;margin-bottom:8px">${cfg.gk?'Kunci tersimpan':'Belum ada kunci'}</div><div class="seg"><button id="gks" style="flex:1 1 0">Simpan</button><button id="gkl" style="flex:1 1 0">Dapatkan kunci</button></div><div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Kunci dari aistudio.google.com/apikey. Ada jatah gratis dengan batas pemakaian. Di jatah gratis, teks yang dikirim dapat dipakai Google untuk meningkatkan produknya. Butuh internet.</div><div class="lb">Suara</div><div class="vl">${GV.map(x=>`<div class="vr" data-gv="${x[0]}"><span>${x[0]}<small>${x[1]}</small></span><span class="rb ${(cfg.gv||'Kore')===x[0]?'on':''}">${(cfg.gv||'Kore')===x[0]?CHK2:''}</span></div>`).join('')}</div>`}
+async function edUtter(parts,my){try{const url=await edReq(parts.join(' '));if(my!==tok)return false;return await edPlay(url)&&my===tok}catch(e){if(my===tok)toast('Edge TTS gagal: '+(e&&e.message||e));return false}}
+async function utter(parts,my){return cfg.eng==='edge'?edUtter(parts,my):utterDev(parts,my)}
+function edUI(){return `<div style="color:var(--mut);font-size:12.5px;line-height:1.45;margin:8px 0">Tanpa kunci API. Butuh internet, teks dikirim ke Microsoft. Jalur tidak resmi: jalan di browser Microsoft Edge, di tempat lain bisa ditolak.</div><div class="lb">Suara</div><div class="vl">${EV.map(x=>`<div class="vr" data-gv="${x[0]}"><span>${x[1]}<small>${x[2]}</small></span><span class="rb ${(cfg.ev||EV[0][0])===x[0]?'on':''}">${(cfg.ev||EV[0][0])===x[0]?CHK2:''}</span></div>`).join('')}</div>`}
 let selTxt='';
 document.addEventListener('selectionchange',()=>{const g=getSelection();let t='';if(g&&!g.isCollapsed&&R.style.display==='block'&&g.anchorNode&&C.contains(g.anchorNode))t=g.toString().trim();if(t)selTxt=t;$('sel').style.display=t?'flex':'none'});
 $('sel').addEventListener('pointerdown',e=>e.preventDefault());
