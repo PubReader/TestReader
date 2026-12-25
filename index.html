@@ -36,7 +36,7 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 #rdr[data-rt=senja],#sh.rd[data-rt=senja]{--rb:#2b2b2d;--rf:#b4b5bd;--hl:#6a5c38}
 #sh.rd{color:var(--fg)}
 #rd{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;color:var(--rf)}
-#c{max-width:42rem;margin:auto;padding:52px 22px 80px;font-size:var(--fs,19px);line-height:var(--lh,1.7);font-family:var(--ff,Georgia,serif)}
+#c{max-width:none;margin:0;padding:52px max(clamp(22px,4.5vw,84px),env(safe-area-inset-right)) 80px max(clamp(22px,4.5vw,84px),env(safe-area-inset-left));font-size:var(--fs,19px);line-height:var(--lh,1.7);font-family:var(--ff,Georgia,serif)}
 #c img,#c svg{max-width:100%;height:auto}#c p,#c li{margin:0 0 .9em;text-align:justify;hyphens:auto}#c h1,#c h2,#c h3{text-align:center;line-height:1.3}
 #c a{color:inherit;text-decoration:none}.tts{background:var(--hl)}.hl{background:var(--hl);outline:2px solid var(--acc)}
 .cn{display:flex;justify-content:space-between;margin-top:30px}.cn button{background:var(--acc);color:#fff;padding:10px 16px;border-radius:10px;font:15px system-ui}
@@ -147,7 +147,16 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 .axp{background:var(--acc);color:#fff}.axo{border:1.5px solid var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
 .axp small,.axo small{display:block;font-weight:400;font-size:12px;margin-top:2px;opacity:.85;color:inherit}
 #c .tr{margin:-.35em 0 1.1em;padding:.3em .8em;border-left:3px solid var(--acc);font-size:.88em;line-height:1.5;font-style:italic;opacity:.88;text-align:left}.hidetr .tr{display:none}
+#boot{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;background:#fff;color:#1d1d1f;transition:opacity .4s}
+#boot svg{width:clamp(76px,24vmin,168px);height:auto;filter:drop-shadow(0 6px 18px rgba(181,83,47,.28))}
+#boot .bn{font:600 clamp(22px,5.6vmin,38px) system-ui,sans-serif;letter-spacing:.4px}
+#boot .bs{font:clamp(13px,2.6vmin,18px) system-ui,sans-serif;opacity:.6;margin-top:-.6vmin}
+#boot .bp{width:clamp(130px,32vmin,240px);height:4px;border-radius:3px;background:rgba(128,128,128,.22);overflow:hidden;position:relative;margin-top:1.4vmin}
+#boot .bp::after{content:'';position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:#b5532f;animation:bl 1.15s ease-in-out infinite}
+@keyframes bl{0%{left:-40%}100%{left:102%}}
+@media (prefers-color-scheme:dark){#boot{background:#17171a;color:#ececee}}
 </style></head><body>
+<div id="boot"><svg viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="bgl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4693d"/><stop offset="1" stop-color="#9a4121"/></linearGradient></defs><rect width="96" height="96" rx="22" fill="url(#bgl)"/><path d="M48 33c-6-4-14-6-24-6v38c10 0 18 2 24 6z" fill="#fff"/><path d="M48 33c6-4 14-6 24-6v38c-10 0-18 2-24 6z" fill="#fff" fill-opacity=".78"/></svg><div class="bn">PubReader</div><div class="bs">Memuat pustaka…</div><div class="bp"></div></div>
 <div id="lib">
  <div class="top"><input id="q" placeholder="Cari di pustaka" autocomplete="off"><button class="ib" id="add" aria-label="Tambah EPUB"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
  <div id="tabs"></div><div id="grid"></div>
@@ -422,15 +431,25 @@ function ask(t){enterTTS();const top=S.getBoundingClientRect().top,bl=blocks(),v
 // suara
 const webSay=(t,v)=>new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang}else u.lang='id-ID';u.rate=cfg.rate;u.onend=u.onerror=ok;speechSynthesis.speak(u)});
 function halt(){try{const T=NT();T?Promise.resolve(T.stop()).catch(()=>{}):speechSynthesis.cancel()}catch(e){}}
-const tparm=(p,q)=>{const v=nv.find(x=>x.key===cfg.voice);return{text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:q}};
+let vOv=null,vOvFor='',vOvN=0;
+const ovV=()=>vOv&&vOvFor===cfg.voice?vOv:null;
+const tparm=(p,q,v0)=>{const v=v0||ovV()||nv.find(x=>x.key===cfg.voice);return{text:p,lang:(v&&v.lang)||'id-ID',rate:cfg.rate,voice:v?v.i:undefined,queueStrategy:q}};
 let tfail=0;const slp=ms=>new Promise(r=>setTimeout(r,ms));
-async function utterDev(parts,my){const T=NT(),v=nv.find(x=>x.key===cfg.voice);
+async function utterDev(parts,my){const T=NT();
  for(const p of parts){if(my!==tok)return false;
-  if(!T){try{await webSay(p,v&&speechSynthesis.getVoices()[v.i])}catch(e){}continue}
-  const base=tparm(p,0),vars=[base,base,{...base,voice:undefined},{...base,voice:undefined,lang:'id-ID'},{text:p,rate:cfg.rate,queueStrategy:0}];
+  const sel=nv.find(x=>x.key===cfg.voice);
+  if(!T){try{await webSay(p,sel&&speechSynthesis.getVoices()[sel.i])}catch(e){}continue}
+  if(vOv&&++vOvN>15){vOv=null;vOvN=0}
+  const first=ovV()||sel,lg=((sel&&sel.lang)||'id-ID').slice(0,2).toLowerCase();
+  const alt=nv.filter(x=>x.lang.slice(0,2).toLowerCase()===lg&&x!==first).sort((x,y)=>(y.loc-x.loc)||(x.key===(sel&&sel.key)?-1:0));
+  const cands=first?[first,first,...alt]:alt.length?alt:[null];
   let ok=false,err=null;
-  for(let a=0;a<vars.length;a++){if(my!==tok)return false;try{await T.speak(vars[a]);ok=true;break}catch(e){err=e;if(my!==tok)return false;await slp(150*(a+1))}}
-  if(ok)tfail=0;else{tfail++;if(tfail===1)toast('Kalimat dilewati: '+(err&&err.message||err));if(tfail>=6){toast('TTS berhenti: suara tidak bisa dipakai. Ganti suara di pengaturan.');stopT();return false}}}
+  for(let a=0;a<cands.length&&a<8;a++){if(my!==tok)return false;const c=cands[a];
+   try{await T.speak(c?tparm(p,0,c):{text:p,lang:'id-ID',rate:cfg.rate,queueStrategy:0});ok=true;
+    if(c&&sel&&c!==sel){if(vOv!==c){vOv=c;vOvFor=cfg.voice;vOvN=0;if(!tfail)toast('Suara dialihkan sementara ke '+(c.key||'suara lain'))}}else if(c===sel&&vOv&&vOvFor===cfg.voice){vOv=null}
+    break}
+   catch(e){err=e;if(my!==tok)return false;await slp(a<2?250:120)}}
+  if(ok)tfail=0;else{tfail++;if(tfail===1)toast('Kalimat dilewati: '+(err&&err.message||err));if(tfail>=6){toast('TTS berhenti: semua suara gagal. Cek mesin Text-to-speech di Setelan HP.');stopT();return false}}}
  return my===tok}
 function tIcon(){const i=$('tpi');if(i)i.innerHTML=tOn?'<rect x="6" y="6" width="12" height="12" rx="2"/>':'<path d="M7 4l13 8-13 8z"/>';media()}
 function enterTTS(){if(tm)return;tm=true;R.classList.add('tm');setMenu(false);history.pushState({t:1},'');tIcon();info()}
@@ -727,7 +746,9 @@ function bsSheet(){const st=$('shc')?$('shc').scrollTop:0,L=brs().slice().sort((
 // init
 loadVoices();
 draw();
-(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw();window.__rdy=1})();
+(async()=>{try{books=await db('m','readonly',s=>s.getAll())||[]}catch(e){books=[]}draw();window.__rdy=1;hideBoot()})();
+function hideBoot(){const b=document.getElementById('boot');if(!b)return;b.style.opacity=0;setTimeout(()=>b.remove(),450)}
+setTimeout(hideBoot,7000);
 // ---------- pencahayaan, terjemah (Google), tanya AI, Edge TTS
 function dimApply(){const d=$('dim');if(!d)return;d.style.opacity=((100-(cfg.br||100))/100*.9).toFixed(3);const r=$('brs');if(r&&+r.value!==cfg.br)r.value=cfg.br}
 $('brs').oninput=e=>{cfg.br=+e.target.value;dimApply();ls.set('cfg',cfg)};dimApply();
@@ -807,4 +828,7 @@ async function openIncoming(url){
 (()=>{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(!A)return;
  try{A.addListener('appUrlOpen',d=>openIncoming(d&&d.url))}catch(e){}
  try{Promise.resolve(A.getLaunchUrl()).then(d=>d&&d.url&&openIncoming(d.url)).catch(()=>{})}catch(e){}})();
+(()=>{const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PubNative;if(!P||window.PubNative)return;let asked=false;
+ window.PubNative={immersive:on=>sbar(!on),media:(t,c,p,sh)=>{try{if(sh&&!asked){asked=true;P.notif()}P.media({title:t,chapter:c,playing:p,show:sh})}catch(e){}}};
+ try{P.addListener('mediaKey',e=>{const a=e&&e.action;if(a==='play'){if(!tOn)$('tfab').click()}else if(a==='pause'){if(tOn)$('tfab').click()}else if(a==='next')$('tnx').click();else if(a==='prev')$('tpv').click()})}catch(e){}})();
 </script></body></html>
