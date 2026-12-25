@@ -40,6 +40,320 @@ jobs:
           m=m.replace('</activity>',add+'</activity>');fs.writeFileSync(f,m);
           FIXJS
           node /tmp/fixman.js
+      - name: Fitur native (tombol headset dan layar pembuka)
+        run: |
+          mkdir -p $(dirname android/app/src/main/java/com/pustaka/epub/MainActivity.java)
+          cat > android/app/src/main/java/com/pustaka/epub/MainActivity.java <<'PUBEOF'
+          package com.pustaka.epub;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(PubNativePlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/java/com/pustaka/epub/PubNativePlugin.java)
+          cat > android/app/src/main/java/com/pustaka/epub/PubNativePlugin.java <<'PUBEOF'
+          package com.pustaka.epub;
+
+          import android.content.Intent;
+          import android.os.Build;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "PubNative")
+          public class PubNativePlugin extends Plugin {
+
+              @Override
+              public void load() {
+                  PubMediaService.listener = new PubMediaService.Listener() {
+                      @Override
+                      public void onAction(String action) {
+                          JSObject o = new JSObject();
+                          o.put("action", action);
+                          notifyListeners("mediaKey", o, true);
+                      }
+                  };
+              }
+
+              @PluginMethod
+              public void media(PluginCall call) {
+                  PubMediaService.sTitle = call.getString("title", "");
+                  PubMediaService.sChapter = call.getString("chapter", "");
+                  PubMediaService.sPlaying = Boolean.TRUE.equals(call.getBoolean("playing", false));
+                  boolean show = Boolean.TRUE.equals(call.getBoolean("show", false));
+                  Intent i = new Intent(getContext(), PubMediaService.class);
+                  try {
+                      if (show) {
+                          if (PubMediaService.running) {
+                              getContext().startService(i);
+                          } else {
+                              ContextCompat.startForegroundService(getContext(), i);
+                          }
+                      } else {
+                          getContext().stopService(i);
+                      }
+                  } catch (Exception e) {
+                      // diabaikan: tombol media hanya fitur tambahan
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void notif(PluginCall call) {
+                  try {
+                      if (Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
+                          ActivityCompat.requestPermissions(getActivity(), new String[]{"android.permission.POST_NOTIFICATIONS"}, 7702);
+                      }
+                  } catch (Exception e) {
+                  }
+                  call.resolve();
+              }
+          }
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/java/com/pustaka/epub/PubMediaService.java)
+          cat > android/app/src/main/java/com/pustaka/epub/PubMediaService.java <<'PUBEOF'
+          package com.pustaka.epub;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.support.v4.media.MediaMetadataCompat;
+          import android.support.v4.media.session.MediaSessionCompat;
+          import android.support.v4.media.session.PlaybackStateCompat;
+          import androidx.core.app.NotificationCompat;
+
+          public class PubMediaService extends Service {
+
+              public interface Listener {
+                  void onAction(String action);
+              }
+
+              public static Listener listener;
+              public static String sTitle = "";
+              public static String sChapter = "";
+              public static boolean sPlaying = false;
+              public static boolean running = false;
+
+              private static final String CHANNEL = "pubreader_tts";
+              private static final int NOTIF_ID = 7701;
+              private MediaSessionCompat session;
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  running = true;
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationChannel ch = new NotificationChannel(CHANNEL, "Pembacaan suara", NotificationManager.IMPORTANCE_LOW);
+                      NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                      if (nm != null) {
+                          nm.createNotificationChannel(ch);
+                      }
+                  }
+                  session = new MediaSessionCompat(this, "PubReader");
+                  session.setCallback(new MediaSessionCompat.Callback() {
+                      @Override
+                      public void onPlay() {
+                          fire("play");
+                      }
+
+                      @Override
+                      public void onPause() {
+                          fire("pause");
+                      }
+
+                      @Override
+                      public void onStop() {
+                          fire("pause");
+                      }
+
+                      @Override
+                      public void onSkipToNext() {
+                          fire("next");
+                      }
+
+                      @Override
+                      public void onSkipToPrevious() {
+                          fire("prev");
+                      }
+                  });
+                  session.setActive(true);
+              }
+
+              private void fire(String a) {
+                  Listener l = listener;
+                  if (l != null) {
+                      l.onAction(a);
+                  }
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (intent != null && intent.getAction() != null) {
+                      String a = intent.getAction();
+                      if (a.equals("pub.play")) {
+                          fire("play");
+                      } else if (a.equals("pub.pause")) {
+                          fire("pause");
+                      } else if (a.equals("pub.next")) {
+                          fire("next");
+                      } else if (a.equals("pub.prev")) {
+                          fire("prev");
+                      }
+                  }
+                  update();
+                  return START_NOT_STICKY;
+              }
+
+              private void update() {
+                  long actions = PlaybackStateCompat.ACTION_PLAY
+                          | PlaybackStateCompat.ACTION_PAUSE
+                          | PlaybackStateCompat.ACTION_PLAY_PAUSE
+                          | PlaybackStateCompat.ACTION_STOP
+                          | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+                          | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS;
+                  PlaybackStateCompat st = new PlaybackStateCompat.Builder()
+                          .setActions(actions)
+                          .setState(sPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
+                                  PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, sPlaying ? 1f : 0f)
+                          .build();
+                  session.setPlaybackState(st);
+                  session.setMetadata(new MediaMetadataCompat.Builder()
+                          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, sChapter)
+                          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, sTitle)
+                          .build());
+                  Notification n = buildNotif();
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  } else {
+                      startForeground(NOTIF_ID, n);
+                  }
+              }
+
+              private PendingIntent act(String a, int rc) {
+                  Intent i = new Intent(this, PubMediaService.class);
+                  i.setAction(a);
+                  return PendingIntent.getService(this, rc, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              private Notification buildNotif() {
+                  Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                  if (open == null) {
+                      open = new Intent();
+                  }
+                  PendingIntent content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
+                          .setSmallIcon(R.drawable.ic_stat_pub)
+                          .setContentTitle(sChapter.isEmpty() ? "PubReader" : sChapter)
+                          .setContentText(sTitle)
+                          .setContentIntent(content)
+                          .setOnlyAlertOnce(true)
+                          .setOngoing(sPlaying)
+                          .setShowWhen(false)
+                          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                          .addAction(R.drawable.ic_pub_prev, "Sebelumnya", act("pub.prev", 1))
+                          .addAction(sPlaying ? R.drawable.ic_pub_pause : R.drawable.ic_pub_play,
+                                  sPlaying ? "Berhenti" : "Putar", act(sPlaying ? "pub.pause" : "pub.play", 2))
+                          .addAction(R.drawable.ic_pub_next, "Berikutnya", act("pub.next", 3))
+                          .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
+                                  .setMediaSession(session.getSessionToken())
+                                  .setShowActionsInCompactView(0, 1, 2));
+                  return b.build();
+              }
+
+              @Override
+              public void onDestroy() {
+                  running = false;
+                  if (session != null) {
+                      session.setActive(false);
+                      session.release();
+                  }
+                  super.onDestroy();
+              }
+          }
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/ic_stat_pub.xml)
+          cat > android/app/src/main/res/drawable/ic_stat_pub.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M12,6c-1.5,-1 -3.5,-1.5 -6,-1.5v11c2.5,0 4.5,0.5 6,1.5 1.5,-1 3.5,-1.5 6,-1.5v-11c-2.5,0 -4.5,0.5 -6,1.5z"/></vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/ic_pub_play.xml)
+          cat > android/app/src/main/res/drawable/ic_pub_play.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M8,5v14l11,-7z"/></vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/ic_pub_pause.xml)
+          cat > android/app/src/main/res/drawable/ic_pub_pause.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M6,19h4V5H6v14zM14,5v14h4V5h-4z"/></vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/ic_pub_next.xml)
+          cat > android/app/src/main/res/drawable/ic_pub_next.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z"/></vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/ic_pub_prev.xml)
+          cat > android/app/src/main/res/drawable/ic_pub_prev.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M6,6h2v12H6zM9.5,12l8.5,6V6z"/></vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/pub_logo.xml)
+          cat > android/app/src/main/res/drawable/pub_logo.xml <<'PUBEOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="240dp" android:height="240dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#C2572F" android:pathData="M7.5,4 L16.5,4 A3.5,3.5 0 0 1 20,7.5 L20,16.5 A3.5,3.5 0 0 1 16.5,20 L7.5,20 A3.5,3.5 0 0 1 4,16.5 L4,7.5 A3.5,3.5 0 0 1 7.5,4 Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M12,9.5 C10.7,8.7 9,8.3 7,8.3 L7,15.7 C9,15.7 10.7,16.1 12,16.9 Z"/>
+              <path android:fillColor="#CCFFFFFF" android:pathData="M12,9.5 C13.3,8.7 15,8.3 17,8.3 L17,15.7 C15,15.7 13.3,16.1 12,16.9 Z"/>
+          </vector>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/drawable/splash.xml)
+          cat > android/app/src/main/res/drawable/splash.xml <<'PUBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/pub_splash_bg"/>
+              <item android:gravity="center" android:width="132dp" android:height="132dp" android:drawable="@drawable/pub_logo"/>
+          </layer-list>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/values/pub_colors.xml)
+          cat > android/app/src/main/res/values/pub_colors.xml <<'PUBEOF'
+          <resources><color name="pub_splash_bg">#FFFFFF</color></resources>
+          PUBEOF
+          mkdir -p $(dirname android/app/src/main/res/values-night/pub_colors.xml)
+          cat > android/app/src/main/res/values-night/pub_colors.xml <<'PUBEOF'
+          <resources><color name="pub_splash_bg">#17171A</color></resources>
+          PUBEOF
+          mkdir -p /tmp
+          cat > /tmp/fixnative.js <<'PUBEOF'
+          const fs=require('fs');
+          const f='android/app/src/main/AndroidManifest.xml';let m=fs.readFileSync(f,'utf8');
+          const perms='<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.WAKE_LOCK"/>';
+          if(!m.includes('FOREGROUND_SERVICE_MEDIA_PLAYBACK'))m=m.replace('<application',perms+'<application');
+          if(!m.includes('PubMediaService'))m=m.replace('</application>','<service android:name=".PubMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback"/></application>');
+          fs.writeFileSync(f,m);
+          const sf='android/app/src/main/res/values/styles.xml';let st=fs.readFileSync(sf,'utf8');
+          st=st.replace(/<style name="AppTheme\.NoActionBarLaunch"[\s\S]*?<\/style>/,'<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen"><item name="windowSplashScreenBackground">@color/pub_splash_bg</item><item name="windowSplashScreenAnimatedIcon">@drawable/pub_logo</item><item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item><item name="android:background">@drawable/splash</item></style>');
+          fs.writeFileSync(sf,st);
+          PUBEOF
+          node /tmp/fixnative.js
+          find android/app/src/main/res -name 'splash*.png' -delete
+          sed -i '/^dependencies {/a\    implementation "androidx.media:media:1.7.0"' android/app/build.gradle
+          grep -n "NoActionBarLaunch" -A1 android/app/src/main/res/values/styles.xml | head -5
+          grep -n "media:media" android/app/build.gradle
       - name: Pasang ikon
         run: |
           if [ -f icon.png ]; then
