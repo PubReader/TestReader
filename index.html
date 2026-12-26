@@ -829,7 +829,16 @@ async function openIncoming(url){
 (()=>{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(!A)return;
  try{A.addListener('appUrlOpen',d=>openIncoming(d&&d.url))}catch(e){}
  try{Promise.resolve(A.getLaunchUrl()).then(d=>d&&d.url&&openIncoming(d.url)).catch(()=>{})}catch(e){}})();
-(()=>{const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PubNative;if(!P||window.PubNative)return;let asked=false;
- window.PubNative={immersive:on=>sbar(!on),media:(t,c,p,sh)=>{try{if(sh&&!asked){asked=true;P.notif()}P.media({title:t,chapter:c,playing:p,show:sh})}catch(e){}}};
+(()=>{const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PubNative;if(!P||window.PubNative)return;let asked=false,sent='';
+ const notifCheck=()=>{const n=ls.get('nsk',0);ls.set('nsk',n+1);
+  if(n===0){try{P.notif()}catch(e){}return}
+  if(n>4)return;
+  try{Promise.resolve(P.notifState()).then(r=>{if(r&&r.enabled===false)dlg('Notifikasi dimatikan','Kontrol pemutar seperti Spotify di bar notifikasi dan layar kunci butuh izin notifikasi. Aktifkan untuk PubReader.',[['Buka pengaturan',()=>{try{P.openNotifSettings()}catch(e){}},1],['Nanti',null]])}).catch(()=>{})}catch(e){}};
+ window.PubNative={immersive:on=>sbar(!on),media:(t,c,p,sh)=>{try{
+   if(sh&&!asked){asked=true;notifCheck()}
+   const cv=(B&&B.meta&&B.meta.cover)||'',key=bid||'',o={title:t,chapter:c,playing:p,show:sh};
+   if(sh&&cv&&sent!==key){o.cover=cv;sent=key}
+   if(!sh)sent='';
+   P.media(o)}catch(e){}}};
  try{P.addListener('mediaKey',e=>{const a=e&&e.action;if(a==='play'){if(!tOn)$('tfab').click()}else if(a==='pause'){if(tOn)$('tfab').click()}else if(a==='next')$('tnx').click();else if(a==='prev')$('tpv').click()})}catch(e){}})();
 </script></body></html>
