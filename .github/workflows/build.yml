@@ -132,6 +132,10 @@ jobs:
           import android.app.Service;
           import android.content.Intent;
           import android.content.pm.ServiceInfo;
+          import android.media.AudioAttributes;
+          import android.media.AudioFormat;
+          import android.media.AudioManager;
+          import android.media.AudioTrack;
           import android.os.Build;
           import android.os.IBinder;
           import android.support.v4.media.MediaMetadataCompat;
@@ -154,6 +158,7 @@ jobs:
               private static final String CHANNEL = "pubreader_tts";
               private static final int NOTIF_ID = 7701;
               private MediaSessionCompat session;
+              private AudioTrack silent;
 
               @Override
               public IBinder onBind(Intent intent) {
@@ -198,7 +203,47 @@ jobs:
                           fire("prev");
                       }
                   });
+                  session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
                   session.setActive(true);
+                  startSilence();
+              }
+
+              // Audio senyap dari proses aplikasi sendiri: membuat Android menganggap aplikasi ini
+              // sedang memutar audio, sehingga tombol headset diarahkan ke sini, bukan ke Spotify.
+              private void startSilence() {
+                  if (silent != null) {
+                      return;
+                  }
+                  try {
+                      int sr = 8000;
+                      byte[] buf = new byte[sr * 2];
+                      AudioAttributes aa = new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                              .build();
+                      AudioFormat af = new AudioFormat.Builder()
+                              .setSampleRate(sr)
+                              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                              .build();
+                      silent = new AudioTrack(aa, af, buf.length, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
+                      silent.write(buf, 0, buf.length);
+                      silent.setLoopPoints(0, sr, -1);
+                      silent.play();
+                  } catch (Exception e) {
+                      silent = null;
+                  }
+              }
+
+              private void stopSilence() {
+                  if (silent != null) {
+                      try {
+                          silent.stop();
+                          silent.release();
+                      } catch (Exception e) {
+                      }
+                      silent = null;
+                  }
               }
 
               private void fire(String a) {
@@ -285,6 +330,7 @@ jobs:
               @Override
               public void onDestroy() {
                   running = false;
+                  stopSilence();
                   if (session != null) {
                       session.setActive(false);
                       session.release();
