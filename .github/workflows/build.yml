@@ -91,6 +91,15 @@ jobs:
                   PubMediaService.sTitle = call.getString("title", "");
                   PubMediaService.sChapter = call.getString("chapter", "");
                   PubMediaService.sPlaying = Boolean.TRUE.equals(call.getBoolean("playing", false));
+                  String cv = call.getString("cover", "");
+                  if (cv != null && cv.length() > 0) {
+                      try {
+                          int k = cv.indexOf(',');
+                          byte[] by = android.util.Base64.decode(k >= 0 ? cv.substring(k + 1) : cv, android.util.Base64.DEFAULT);
+                          PubMediaService.sCover = android.graphics.BitmapFactory.decodeByteArray(by, 0, by.length);
+                      } catch (Exception e) {
+                      }
+                  }
                   boolean show = Boolean.TRUE.equals(call.getBoolean("show", false));
                   Intent i = new Intent(getContext(), PubMediaService.class);
                   try {
@@ -101,10 +110,35 @@ jobs:
                               ContextCompat.startForegroundService(getContext(), i);
                           }
                       } else {
+                          PubMediaService.sCover = null;
                           getContext().stopService(i);
                       }
                   } catch (Exception e) {
                       // diabaikan: tombol media hanya fitur tambahan
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void notifState(PluginCall call) {
+                  JSObject o = new JSObject();
+                  boolean en = true;
+                  try {
+                      en = androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+                  } catch (Exception e) {
+                  }
+                  o.put("enabled", en);
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void openNotifSettings(PluginCall call) {
+                  try {
+                      Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                      i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(i);
+                  } catch (Exception e) {
                   }
                   call.resolve();
               }
@@ -154,6 +188,7 @@ jobs:
               public static String sChapter = "";
               public static boolean sPlaying = false;
               public static boolean running = false;
+              public static android.graphics.Bitmap sCover = null;
 
               private static final String CHANNEL = "pubreader_tts";
               private static final int NOTIF_ID = 7701;
@@ -171,6 +206,8 @@ jobs:
                   running = true;
                   if (Build.VERSION.SDK_INT >= 26) {
                       NotificationChannel ch = new NotificationChannel(CHANNEL, "Pembacaan suara", NotificationManager.IMPORTANCE_LOW);
+                      ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                      ch.setShowBadge(false);
                       NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                       if (nm != null) {
                           nm.createNotificationChannel(ch);
@@ -284,10 +321,15 @@ jobs:
                                   PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, sPlaying ? 1f : 0f)
                           .build();
                   session.setPlaybackState(st);
-                  session.setMetadata(new MediaMetadataCompat.Builder()
+                  MediaMetadataCompat.Builder mb = new MediaMetadataCompat.Builder()
                           .putString(MediaMetadataCompat.METADATA_KEY_TITLE, sChapter)
                           .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, sTitle)
-                          .build());
+                          .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "PubReader");
+                  if (sCover != null) {
+                      mb.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, sCover);
+                      mb.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, sCover);
+                  }
+                  session.setMetadata(mb.build());
                   Notification n = buildNotif();
                   if (Build.VERSION.SDK_INT >= 29) {
                       startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -317,6 +359,8 @@ jobs:
                           .setOngoing(sPlaying)
                           .setShowWhen(false)
                           .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                          .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                          .setSubText("Pembacaan suara")
                           .addAction(R.drawable.ic_pub_prev, "Sebelumnya", act("pub.prev", 1))
                           .addAction(sPlaying ? R.drawable.ic_pub_pause : R.drawable.ic_pub_play,
                                   sPlaying ? "Berhenti" : "Putar", act(sPlaying ? "pub.pause" : "pub.play", 2))
@@ -324,6 +368,9 @@ jobs:
                           .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                                   .setMediaSession(session.getSessionToken())
                                   .setShowActionsInCompactView(0, 1, 2));
+                  if (sCover != null) {
+                      b.setLargeIcon(sCover);
+                  }
                   return b.build();
               }
 
