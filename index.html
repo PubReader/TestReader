@@ -156,6 +156,18 @@ select,input[type=range]{width:100%}select{padding:11px;border-radius:10px;backg
 @keyframes bl{0%{left:-40%}100%{left:102%}}
 @media (prefers-color-scheme:dark){#boot{background:#17171a;color:#ececee}}
 @media (min-width:640px){#c{padding-left:max(84px,env(safe-area-inset-left));padding-right:max(84px,env(safe-area-inset-right))}}
+#sh.ai>div{max-width:min(940px,96vw);max-height:94%;overflow:hidden}
+#sh.ai.fs>div{max-width:none;max-height:100%;height:100%}#sh.ai.kb>div{overflow:auto}
+.aiw{display:flex;flex-direction:column;gap:12px}.al,.ar{display:flex;flex-direction:column;gap:10px;min-width:0}
+.aih{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.aih b{font-size:16px}.aih span{font-size:12px;color:var(--mut);white-space:nowrap}
+.aip{background:var(--card);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;word-break:break-word}
+.aiws{display:flex;gap:6px}.aiws .chip{flex:1 1 0;margin:0;padding:9px 2px;text-align:center;white-space:nowrap;font-size:13px}.aiws .chip:disabled{opacity:.35}
+.aiwc{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aic{display:flex;flex-wrap:wrap;gap:6px}#aic .chip{margin:0;padding:8px 12px;font-size:13px}
+.aiq{min-height:84px;resize:none;margin:0;flex:1;font-size:14px}
+.ai3{display:flex;gap:8px}.ai3 button{flex:1 1 0;padding:13px 4px;border-radius:12px;background:var(--card);font-weight:600;color:var(--fg)}.ai3 button:active{background:color-mix(in srgb,var(--acc) 18%,var(--card))}
+.aih2{font-size:12px;color:var(--mut);text-align:center}
+@media (orientation:landscape) and (max-height:640px){.aiw{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.aip{-webkit-line-clamp:4}.aiq{min-height:52px}#sh.ai>div{padding-top:12px;padding-bottom:12px}}
 </style></head><body>
 <div id="boot"><svg viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="bgl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4693d"/><stop offset="1" stop-color="#9a4121"/></linearGradient></defs><rect width="96" height="96" rx="22" fill="url(#bgl)"/><path d="M48 33c-6-4-14-6-24-6v38c10 0 18 2 24 6z" fill="#fff"/><path d="M48 33c6-4 14-6 24-6v38c-10 0-18 2-24 6z" fill="#fff" fill-opacity=".78"/></svg><div class="bn">PubReader</div><div class="bs">Memuat pustaka…</div><div class="bp"></div></div>
 <div id="lib">
@@ -266,7 +278,7 @@ function draw(){
  $('grid').innerHTML=shown.length?shown.map(b=>`<div class="bk" data-id="${esc(b.id)}"><div class="cv" style="background-color:${hue(b.title)};${b.cover?`background-image:url(${b.cover})`:''}">${b.cover?'':esc(b.title)}</div><div class="t" title="${esc(b.title)}">${esc(b.title)}</div><div class="m"><span>Read ${pgOf(b.id)}%</span><button data-m="${esc(b.id)}" aria-label="Opsi">&#8942;</button></div></div>`).join(''):`<div class="empty">${books.length?'Tidak ada buku di sini.':'Pustaka masih kosong.'}<br><button class="btn" id="add2">Tambah buku EPUB</button></div>`;
  const a2=$('add2');if(a2)a2.onclick=()=>$('fi').click();
 }
-const sheet=h=>{$('sh').classList.remove('fs','kb');$('shc').onclick=null;$('shc').innerHTML=h;$('sh').classList.toggle('rd',$('rdr').style.display==='block');$('sh').style.display='flex'};const shut=()=>$('sh').style.display='none';
+const sheet=h=>{$('sh').classList.remove('fs','kb','ai');$('shc').onclick=null;$('shc').innerHTML=h;$('sh').classList.toggle('rd',$('rdr').style.display==='block');$('sh').style.display='flex'};const shut=()=>$('sh').style.display='none';
 $('sh').onclick=e=>{if(e.target.id==='sh')shut()};
 $('add').onclick=()=>$('fi').click();$('fi').onchange=e=>{importFiles([...e.target.files]);e.target.value=''};$('q').oninput=draw;
 $('tabs').onclick=e=>{const b=e.target.closest('.tb');if(!b)return;if(b.dataset.c==='+')return catSheet();cat=b.dataset.c;draw()};
@@ -790,7 +802,7 @@ function aiPanel(p){const has=!!C.querySelector('.tr'),hid=C.classList.contains(
   if(a==='tb'){closeP();transChapter()}
   else if(a==='th'){C.classList.toggle('hidetr');aiPanel(p)}
   else if(a==='tx'){C.querySelectorAll('.tr').forEach(x=>x.remove());aiPanel(p)}
-  else if(a==='ai'){closeP();aiSheet(chapText(),'bab')}
+  else if(a==='ai'){closeP();aiSheet('','bab')}
   else if(a==='lg')langSheet(c=>{cfg.tl=c;applyCfg();shut();aiPanel(p)})}}
 const chapText=()=>blocks().map(e=>e.textContent.replace(/\s+/g,' ').trim()).join('\n\n');
 const APPS={claude:['com.anthropic.claude','Claude','https://claude.ai/new?q='],chatgpt:['com.openai.chatgpt','ChatGPT','https://chatgpt.com/?q='],gemini:['com.google.android.apps.bard','Gemini','https://gemini.google.com/app']};
@@ -801,12 +813,31 @@ async function goAI(k,t){const ok=await copyT(t),P=CAP();
   if(can){const r=await L.openUrl({url:a[0]});if(r&&r.completed===false)throw new Error('aplikasi tidak bisa dibuka');toast((ok?'Teks disalin. ':'')+'Tempel di '+a[1])}
   else{await L.openUrl({url:a[2]+(k==='gemini'?'':encodeURIComponent(t.slice(0,1500)))});toast((ok?'Teks disalin. ':'')+a[1]+' belum terdeteksi, membuka web')}}
  catch(e){toast('Gagal membuka '+a[1]+': '+(e&&e.message||e))}}
-function aiSheet(text,kind){const IN=[['Jelaskan maksud teks ini','Jelaskan'],['Ringkas teks ini','Ringkas'],['Artikan kata dan istilah yang sulit','Artikan'],['Analisis karakter dan alurnya','Analisis'],['Terjemahkan ke bahasa '+lnm(cfg.tl),'Terjemahkan']];let ins=IN[0][0];
- sheet(`<div style="font-weight:600;margin-bottom:8px">Tanya AI</div><div class="axq" style="max-height:80px">${esc(text.slice(0,240))}${text.length>240?'…':''}</div><div class="lb" style="margin:6px 0 10px">${kind==='bab'?'Satu bab penuh':'Teks terpilih'} &middot; ${text.length} karakter</div><div id="aic">${IN.map((c,i)=>`<button class="chip ${i?'':'on'}" data-i="${i}">${c[1]}</button>`).join('')}</div><input class="sh-in" id="aq" placeholder="Atau tulis pertanyaan sendiri"><button class="axr" data-k="claude"><span>Claude</span>&rsaquo;</button><button class="axr" data-k="chatgpt"><span>ChatGPT</span>&rsaquo;</button><button class="axr" data-k="gemini"><span>Gemini</span>&rsaquo;</button><button class="axr" data-k="share"><span>Bagikan ke aplikasi lain…</span>&rsaquo;</button><div class="lb">Teks otomatis disalin. Tempel di aplikasi AI bila belum terisi.</div>`);
- const mk=()=>{const q=$('aq').value.trim()||ins,bt=B&&B.meta?B.meta.title:'';return q+'\n\nBuku: '+bt+'\n\n"""\n'+(text.length>30000?text.slice(0,30000)+'\n[dipotong]':text)+'\n"""'};
- $('shc').onclick=e=>{const c=e.target.closest('[data-i]'),k=e.target.closest('[data-k]');
-  if(c){ins=IN[+c.dataset.i][0];$('shc').querySelectorAll('#aic .chip').forEach(x=>x.classList.toggle('on',x===c))}
-  else if(k)goAI(k.dataset.k,mk())}}
+const aiCache=new Map();
+async function chPlain(i){const k=bid+'|'+i;if(aiCache.has(k))return aiCache.get(k);let t='';
+ try{const raw=await zfile(B.zip,B.spine[i]).async('string'),d=new DOMParser().parseFromString(raw,'text/html');d.querySelectorAll('script,style,link,iframe,svg').forEach(e=>e.remove());
+  const sel='p,h1,h2,h3,h4,h5,h6,li,blockquote,div',bl=[...d.body.querySelectorAll(sel)].filter(e=>!e.querySelector(sel)&&e.textContent.trim());
+  t=(bl.length?bl.map(e=>e.textContent.replace(/\s+/g,' ').trim()):[d.body.textContent.replace(/\s+/g,' ').trim()]).filter(Boolean).join('\n\n')}catch(e){}
+ if(aiCache.size>12)aiCache.delete(aiCache.keys().next().value);aiCache.set(k,t);return t}
+const curCh=()=>{if(mode()==='all'){const s=secAt();if(s)return+s.dataset.ci}return ci};
+function aiSheet(text,kind){
+ const IN=[['Jelaskan maksud teks ini','Jelaskan'],['Ringkas teks ini','Ringkas'],['Artikan kata dan istilah yang sulit','Artikan'],['Analisis karakter dan alurnya','Analisis'],['Terjemahkan ke bahasa '+lnm(cfg.tl),'Terjemahkan']];let ins=IN[0][0];
+ const bab=kind==='bab',now=bab?curCh():0,last=bab?B.spine.length-1:0,ttl=i=>tocOf(i)||('Bagian '+(i+1));let bf=0,af=0,full=text||'',seq=0;
+ const wc=[[-2,'−2'],[-1,'−1'],[0,'Bab ini'],[1,'+1'],[2,'+2']];
+ sheet(`<div class="aiw"><div class="al"><div class="aih"><b>Tanya AI</b><span id="aic2"></span></div><div class="aip" id="aip">Memuat…</div>${bab?`<div class="aiws" id="aiws">${wc.map(x=>`<button class="chip ${x[0]===0?'on':''}" data-w="${x[0]}" ${x[0]<0&&now+x[0]<0||x[0]>0&&now+x[0]>last?'disabled':''}>${x[1]}</button>`).join('')}</div><div class="aiwc" id="aiwc"></div>`:''}</div><div class="ar"><div id="aic">${IN.map((c,i)=>`<button class="chip ${i?'':'on'}" data-i="${i}">${c[1]}</button>`).join('')}</div><textarea class="sh-in aiq" id="aq" placeholder="Atau tulis pertanyaan sendiri (opsional)"></textarea><div class="ai3"><button data-k="claude">Claude</button><button data-k="chatgpt">ChatGPT</button><button data-k="gemini">Gemini</button></div><div class="aih2">Teks otomatis disalin. Tempel di aplikasi AI bila belum terisi.</div></div></div>`);
+ $('sh').classList.add('ai');
+ const upd=async()=>{const my=++seq;let a=now,b=now;
+  if(bab){a=Math.max(0,now-bf);b=Math.min(last,now+af);$('aip').textContent='Memuat…';const ps=[];for(let i=a;i<=b;i++)ps.push(await chPlain(i));if(my!==seq)return;full=ps.join('\n\n———\n\n');
+   $('aiwc').textContent=a===b?ttl(a):ttl(a)+'  →  '+ttl(b);$('aic2').textContent=(b-a+1)+' bab · '+full.length.toLocaleString('id-ID')+' karakter';
+   const w=$('aiws');if(w)w.querySelectorAll('[data-w]').forEach(x=>{const v=+x.dataset.w;x.classList.toggle('on',v===0||(v<0&&bf===-v)||(v>0&&af===v))})}
+  else $('aic2').textContent='Teks terpilih · '+full.length.toLocaleString('id-ID')+' karakter';
+  $('aip').textContent=full.slice(0,700)+(full.length>700?'…':'')};
+ const mk=()=>{const q=$('aq').value.trim()||ins,bt=B&&B.meta?B.meta.title:'';return q+'\n\nBuku: '+bt+'\n\n"""\n'+(full.length>120000?full.slice(0,120000)+'\n[dipotong]':full)+'\n"""'};
+ $('shc').onclick=e=>{const w=e.target.closest('[data-w]'),c=e.target.closest('[data-i]'),k=e.target.closest('[data-k]');
+  if(w){if(w.disabled)return;const v=+w.dataset.w;if(v<0)bf=bf===-v?0:-v;else if(v>0)af=af===v?0:v;else return;upd()}
+  else if(c){ins=IN[+c.dataset.i][0];$('shc').querySelectorAll('#aic .chip').forEach(x=>x.classList.toggle('on',x===c))}
+  else if(k)goAI(k.dataset.k,mk())};
+ upd()}
 async function utter(parts,my){return utterDev(parts,my)}
 
 let selTxt='';
