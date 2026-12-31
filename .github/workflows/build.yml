@@ -42,6 +42,309 @@ jobs:
           node /tmp/fixman.js
       - name: Fitur native (tombol headset dan layar pembuka)
         run: |
+          mkdir -p $(dirname android/app/src/main/java/com/pustaka/epub/PubTtsPlugin.java)
+          cat > android/app/src/main/java/com/pustaka/epub/PubTtsPlugin.java <<'PUBEOF'
+          package com.pustaka.epub;
+
+          import android.media.AudioAttributes;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.speech.tts.TextToSpeech;
+          import android.speech.tts.UtteranceProgressListener;
+          import android.speech.tts.Voice;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.Comparator;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Map;
+          import java.util.Set;
+          import java.util.concurrent.ConcurrentHashMap;
+          import java.util.concurrent.atomic.AtomicInteger;
+
+          // Mesin TTS sendiri: otomatis menyambung ulang jika layanan TTS Android terputus
+          // (misalnya setelah aplikasi dibiarkan lama).
+          @CapacitorPlugin(name = "PubTTS")
+          public class PubTtsPlugin extends Plugin {
+
+              private TextToSpeech tts;
+              private volatile boolean ready = false;
+              private volatile boolean initializing = false;
+              private final List<Runnable> waiting = new ArrayList<Runnable>();
+              private final Map<String, PluginCall> calls = new ConcurrentHashMap<String, PluginCall>();
+              private final List<Voice> voices = new ArrayList<Voice>();
+              private final Handler main = new Handler(Looper.getMainLooper());
+              private final AtomicInteger uid = new AtomicInteger();
+
+              private final UtteranceProgressListener listener = new UtteranceProgressListener() {
+                  @Override
+                  public void onStart(String id) {
+                  }
+
+                  @Override
+                  public void onDone(String id) {
+                      PluginCall c = calls.remove(id);
+                      if (c != null) {
+                          c.resolve();
+                      }
+                  }
+
+                  @Override
+                  public void onError(String id) {
+                      PluginCall c = calls.remove(id);
+                      if (c != null) {
+                          c.reject("TTS error");
+                      }
+                  }
+
+                  @Override
+                  public void onError(String id, int code) {
+                      PluginCall c = calls.remove(id);
+                      if (c != null) {
+                          c.reject("TTS error " + code);
+                      }
+                  }
+
+                  @Override
+                  public void onStop(String id, boolean interrupted) {
+                      PluginCall c = calls.remove(id);
+                      if (c != null) {
+                          c.reject("stopped");
+                      }
+                  }
+              };
+
+              @Override
+              public void load() {
+                  init();
+              }
+
+              private void init() {
+                  main.post(new Runnable() {
+                      @Override
+                      public void run() {
+                          if (initializing) {
+                              return;
+                          }
+                          initializing = true;
+                          ready = false;
+                          TextToSpeech old = tts;
+                          tts = null;
+                          if (old != null) {
+                              try {
+                                  old.stop();
+                                  old.shutdown();
+                              } catch (Exception e) {
+                              }
+                          }
+                          rejectAll("reset");
+                          try {
+                              tts = new TextToSpeech(getContext().getApplicationContext(), new TextToSpeech.OnInitListener() {
+                                  @Override
+                                  public void onInit(int status) {
+                                      onReady(status == TextToSpeech.SUCCESS);
+                                  }
+                              });
+                          } catch (Exception e) {
+                              onReady(false);
+                          }
+                      }
+                  });
+              }
+
+              private void onReady(boolean ok) {
+                  initializing = false;
+                  if (ok && tts != null) {
+                      try {
+                          tts.setAudioAttributes(new AudioAttributes.Builder()
+                                  .setUsage(AudioAttributes.USAGE_MEDIA)
+                                  .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                  .build());
+                      } catch (Exception e) {
+                      }
+                      try {
+                          tts.setOnUtteranceProgressListener(listener);
+                      } catch (Exception e) {
+                      }
+                      loadVoices();
+                      ready = true;
+                  }
+                  List<Runnable> w;
+                  synchronized (waiting) {
+                      w = new ArrayList<Runnable>(waiting);
+                      waiting.clear();
+                  }
+                  for (Runnable r : w) {
+                      r.run();
+                  }
+              }
+
+              private void loadVoices() {
+                  voices.clear();
+                  try {
+                      Set<Voice> set = tts.getVoices();
+                      if (set != null) {
+                          voices.addAll(set);
+                          Collections.sort(voices, new Comparator<Voice>() {
+                              @Override
+                              public int compare(Voice a, Voice b) {
+                                  return a.getName().compareTo(b.getName());
+                              }
+                          });
+                      }
+                  } catch (Exception e) {
+                  }
+              }
+
+              private boolean healthy() {
+                  try {
+                      Set<Voice> s = tts.getVoices();
+                      return s != null && !s.isEmpty();
+                  } catch (Exception e) {
+                      return false;
+                  }
+              }
+
+              private void whenReady(final Runnable r, final PluginCall call) {
+                  if (ready && tts != null) {
+                      r.run();
+                      return;
+                  }
+                  synchronized (waiting) {
+                      waiting.add(r);
+                  }
+                  init();
+                  main.postDelayed(new Runnable() {
+                      @Override
+                      public void run() {
+                          boolean removed;
+                          synchronized (waiting) {
+                              removed = waiting.remove(r);
+                          }
+                          if (removed) {
+                              call.reject("Mesin TTS tidak tersedia");
+                          }
+                      }
+                  }, 8000);
+              }
+
+              private void rejectAll(String msg) {
+                  for (String k : new ArrayList<String>(calls.keySet())) {
+                      PluginCall c = calls.remove(k);
+                      if (c != null) {
+                          try {
+                              c.reject(msg);
+                          } catch (Exception e) {
+                          }
+                      }
+                  }
+              }
+
+              @PluginMethod
+              public void voices(final PluginCall call) {
+                  whenReady(new Runnable() {
+                      @Override
+                      public void run() {
+                          JSArray arr = new JSArray();
+                          for (Voice v : voices) {
+                              JSObject o = new JSObject();
+                              o.put("voiceURI", v.getName());
+                              o.put("name", v.getLocale().getDisplayName());
+                              o.put("lang", v.getLocale().toLanguageTag());
+                              o.put("localService", !v.isNetworkConnectionRequired());
+                              arr.put(o);
+                          }
+                          JSObject r = new JSObject();
+                          r.put("voices", arr);
+                          call.resolve(r);
+                      }
+                  }, call);
+              }
+
+              @PluginMethod
+              public void speak(final PluginCall call) {
+                  final String text = call.getString("text", "");
+                  final String lang = call.getString("lang", "id-ID");
+                  final float rate = call.getFloat("rate", 1.0f);
+                  final int voice = call.getInt("voice", -1);
+                  final int qs = call.getInt("queueStrategy", 1);
+                  attempt(call, text, lang, rate, voice, qs, 0);
+              }
+
+              private void attempt(final PluginCall call, final String text, final String lang, final float rate,
+                                   final int voice, final int qs, final int n) {
+                  if (!ready || tts == null) {
+                      if (n >= 2) {
+                          call.reject("TTS tidak siap");
+                          return;
+                      }
+                      whenReady(new Runnable() {
+                          @Override
+                          public void run() {
+                              attempt(call, text, lang, rate, voice, qs, n + 1);
+                          }
+                      }, call);
+                      return;
+                  }
+                  try {
+                      int res;
+                      if (voice >= 0 && voice < voices.size()) {
+                          res = tts.setVoice(voices.get(voice));
+                      } else {
+                          res = tts.setLanguage(Locale.forLanguageTag(lang));
+                      }
+                      if (res < 0) {
+                          throw new IllegalStateException("Suara atau bahasa tidak didukung");
+                      }
+                      tts.setSpeechRate(rate);
+                      String id = "u" + uid.incrementAndGet();
+                      calls.put(id, call);
+                      int r = tts.speak(text, qs == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), id);
+                      if (r != TextToSpeech.SUCCESS) {
+                          calls.remove(id);
+                          throw new IllegalStateException("Gagal memutar suara");
+                      }
+                  } catch (Exception e) {
+                      if (!healthy() && n < 2) {
+                          ready = false;
+                          whenReady(new Runnable() {
+                              @Override
+                              public void run() {
+                                  attempt(call, text, lang, rate, voice, qs, n + 1);
+                              }
+                          }, call);
+                      } else {
+                          call.reject(e.getMessage() == null ? "TTS gagal" : e.getMessage());
+                      }
+                  }
+              }
+
+              @PluginMethod
+              public void stop(PluginCall call) {
+                  try {
+                      if (tts != null) {
+                          tts.stop();
+                      }
+                  } catch (Exception e) {
+                  }
+                  rejectAll("stopped");
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void reset(PluginCall call) {
+                  init();
+                  call.resolve();
+              }
+          }
+          PUBEOF
           mkdir -p $(dirname android/app/src/main/java/com/pustaka/epub/MainActivity.java)
           cat > android/app/src/main/java/com/pustaka/epub/MainActivity.java <<'PUBEOF'
           package com.pustaka.epub;
@@ -54,6 +357,7 @@ jobs:
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(PubNativePlugin.class);
+                  registerPlugin(PubTtsPlugin.class);
                   super.onCreate(savedInstanceState);
               }
 
@@ -266,6 +570,11 @@ jobs:
                   try {
                       int sr = 8000;
                       byte[] buf = new byte[sr * 2];
+                      for (int q = 0; q < buf.length; q += 2) {
+                          short sv = (short) (((q / 2) & 1) == 0 ? 1 : -1);
+                          buf[q] = (byte) (sv & 0xff);
+                          buf[q + 1] = (byte) ((sv >> 8) & 0xff);
+                      }
                       AudioAttributes aa = new AudioAttributes.Builder()
                               .setUsage(AudioAttributes.USAGE_MEDIA)
                               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
